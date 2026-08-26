@@ -107,16 +107,38 @@ js/firebase-config.js  All API keys / IDs live here
 js/program-data.js     All 28 days of content (7 free + 21 challenge)
 js/payment.js           Razorpay wrapper with built-in test mode
 firestore.rules         Security rules — deploy these before going live
+vercel.json              Zero-config static hosting settings for Vercel
 ```
 
-## 9. Deploying
+## 9. Deploying to Vercel
 
-Any static host works (Firebase Hosting, Netlify, Vercel, GitHub Pages). With the Firebase
-CLI already available:
+This repo is zero-config for Vercel — it's a plain static site (no build step, no
+framework), and [vercel.json](vercel.json) is already set up for it.
+
+**Option A — via the Vercel dashboard (easiest):**
+1. [vercel.com/new](https://vercel.com/new) → **Import Git Repository** → pick
+   `Avanteia/Astitva`.
+2. Framework Preset: **Other**. Leave Build Command and Output Directory blank —
+   there's nothing to build; the repo root is served as-is.
+3. Click **Deploy**. You'll get a `https://astitva-xxxx.vercel.app` URL within a minute.
+
+**Option B — via the CLI:**
 ```bash
-firebase init hosting   # point the public directory at this folder
-firebase deploy
+npm i -g vercel
+cd astitva-website
+vercel        # first run: link/create the project, deploy a preview
+vercel --prod # promote to your production domain
 ```
+
+**After the first deploy — one required step back in Firebase:**
+Firebase Auth blocks sign-in from domains it doesn't know about. Go to
+**Firebase Console → Authentication → Settings → Authorized domains** and add your
+Vercel domain (e.g. `astitva-xxxx.vercel.app`, and again later if you attach a custom
+domain). Without this, signup/login will fail on the live site even though it works on
+`localhost`.
+
+Any other static host works too (Firebase Hosting, Netlify, GitHub Pages) — the same
+"no build step, just serve the folder" logic applies everywhere.
 
 ## 10. Compliance notes carried over from the pilot plan
 
