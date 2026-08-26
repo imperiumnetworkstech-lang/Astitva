@@ -1,11 +1,12 @@
-// ===================== Dashboard: day-gating, day modal, enrollment =====================
+// ===================== Dashboard: journeys hub + 21-Day Alignment enrollment =====================
 import {
   db, doc, getDoc, updateDoc, setDoc, serverTimestamp, Timestamp, increment, arrayUnion,
   isAdminEmail, PRICING
 } from "./firebase-config.js";
 import { watchAuth, ensureUserDoc } from "./auth.js";
 import { toast } from "./main.js";
-import { FREE_RESET, CHALLENGE, CHALLENGE_STAGES, getStageForDay } from "./program-data.js";
+import { CHALLENGE, CHALLENGE_STAGES, getStageForDay } from "./program-data.js";
+import { JOURNEYS, getArea } from "./journeys-data.js";
 import { openCheckout } from "./payment.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -62,20 +63,25 @@ async function patchUser(fields) {
 
 // ===================== Derived state =====================
 function derived() {
-  const freeTrialStart = toDate(userData.freeTrialStart);
-  const freeCurrentDay = isAdmin ? 7 : Math.min(7, Math.max(0, dayNumberSince(freeTrialStart)));
-  const freeProgress = userData.freeProgress || {};
-  const freeCompletedCount = Object.values(freeProgress).filter(d => d.completed).length;
+  const journeysState = userData.journeys || {};
+  const started = JOURNEYS.filter(j => journeysState[j.slug] && journeysState[j.slug].started);
+  const completed = started.filter(j => journeysState[j.slug].completed);
+  const inProgress = started.filter(j => !journeysState[j.slug].completed)
+    .sort((a, b) => {
+      const at = toDate(journeysState[a.slug].startedAt);
+      const bt = toDate(journeysState[b.slug].startedAt);
+      return (bt ? bt.getTime() : 0) - (at ? at.getTime() : 0);
+    });
 
   const effectiveEnrolled = isAdmin || !!userData.enrolled;
-  const challengeStart = toDate(userData.challengeStart) || (isAdmin ? freeTrialStart : null);
+  const challengeStart = toDate(userData.challengeStart) || (isAdmin ? new Date() : null);
   const challengeCurrentDay = isAdmin ? 21 : Math.min(21, Math.max(0, dayNumberSince(challengeStart)));
   const challengeProgress = userData.challengeProgress || {};
   const challengeCompletedCount = Object.values(challengeProgress).filter(d => d.completed).length;
   const challengeDone = effectiveEnrolled && (isAdmin ? challengeCompletedCount >= 21 : !!(challengeProgress[21] && challengeProgress[21].completed));
 
   return {
-    freeTrialStart, freeCurrentDay, freeProgress, freeCompletedCount,
+    journeysState, started, completed, inProgress,
     effectiveEnrolled, challengeStart, challengeCurrentDay, challengeProgress, challengeCompletedCount, challengeDone
   };
 }
@@ -84,66 +90,117 @@ function derived() {
 function renderAll() {
   const d = derived();
   renderHeader(d);
-  renderSatisfactionBanner(d);
-  renderFreeGrid(d);
+  renderContinue(d);
+  renderJourneysGrid(d);
+  renderCompleted(d);
   renderChallengeArea(d);
   renderExpertCta(d);
 }
 
 function renderHeader(d) {
   const name = (currentUser.displayName || currentUser.email || "").split(" ")[0] || "there";
-  $("greetingName").textContent = `Hello, ${name}`;
-  let sub = "Your free 7-day reset is ready whenever you are.";
-  if (d.effectiveEnrolled) {
-    sub = d.challengeDone
-      ? "You've completed the full 21-Day Challenge — remarkable consistency."
-      : `You're on day ${Math.max(1, d.challengeCurrentDay)} of your 21-Day Challenge.`;
-  } else if (d.freeCompletedCount >= 7) {
-    sub = "You've finished your free 7 days. Here's what's next.";
+  $("greetingName").textContent = `Welcome back, ${name}`;
+  let sub = "Choose a journey below — one idea, one action, every day.";
+  if (d.inProgress.length) {
+    sub = `Continue your journey whenever you're ready.`;
+  } else if (d.effectiveEnrolled && !d.challengeDone) {
+    sub = `You're on day ${Math.max(1, d.challengeCurrentDay)} of your 21-Day Alignment Journey.`;
+  } else if (d.completed.length) {
+    sub = "Explore another area, or go deeper with the 21-Day Alignment Journey.";
   }
   $("greetingSub").textContent = sub;
 
   const stage = d.effectiveEnrolled && d.challengeCurrentDay > 0 ? getStageForDay(Math.min(21, Math.max(1, d.challengeCurrentDay))) : null;
   let pills = `
-    <div class="stat-pill"><div class="n">${d.freeCompletedCount}/7</div><div class="l">Free Days Done</div></div>
+    <div class="stat-pill"><div class="n">${d.completed.length}</div><div class="l">Journeys Completed</div></div>
+    <div class="stat-pill"><div class="n">${d.inProgress.length}</div><div class="l">In Progress</div></div>
   `;
   if (d.effectiveEnrolled) {
-    pills += `<div class="stat-pill"><div class="n">${d.challengeCompletedCount}/21</div><div class="l">Challenge Days Done</div></div>`;
+    pills += `<div class="stat-pill"><div class="n">${d.challengeCompletedCount}/21</div><div class="l">Alignment Days Done</div></div>`;
     if (stage) pills += `<div class="stat-pill"><div class="n">${escapeHtml(stage.label.split("·")[1].trim())}</div><div class="l">Current Stage</div></div>`;
   }
   if (isAdmin) pills += `<div class="stat-pill"><div class="n">∞</div><div class="l">Admin Access</div></div>`;
   $("statPills").innerHTML = pills;
 }
 
-function renderSatisfactionBanner(d) {
-  const box = $("satisfactionBanner");
-  const day7 = d.freeProgress[7];
-  if (!day7 || !day7.completed || d.effectiveEnrolled) { box.innerHTML = ""; return; }
-  const result = userData.satisfactionResult;
-  if (result === "satisfied") {
-    box.innerHTML = `
-      <div class="callout" style="margin-bottom:36px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;">
-        <p style="margin:0;">🎉 <strong>Glad it's landing.</strong> Keep going at your own pace, or go deeper with the full 21-Day Challenge whenever you're ready.</p>
-        <button class="btn btn-primary btn-sm" id="bannerEnrollBtn" type="button">Explore the 21-Day Challenge</button>
-      </div>`;
-  } else {
-    box.innerHTML = `
-      <div class="callout" style="margin-bottom:36px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;">
-        <p style="margin:0;">One week is just a taste, not the whole shift. <strong>The 21-Day Challenge goes much deeper</strong> — and as a founding member it's £47, not £147.</p>
-        <button class="btn btn-primary btn-sm" id="bannerEnrollBtn" type="button">Claim Founding Price — £47</button>
-      </div>`;
-  }
-  $("bannerEnrollBtn").addEventListener("click", () => openEnrollModal());
+// ===================== Continue your journey =====================
+function renderContinue(d) {
+  const box = $("continueArea");
+  if (!d.inProgress.length) { box.innerHTML = ""; return; }
+  const j = d.inProgress[0];
+  const state = d.journeysState[j.slug];
+  const area = getArea(j.area);
+  const startedAt = toDate(state.startedAt);
+  const currentDay = isAdmin ? 7 : Math.min(7, Math.max(1, dayNumberSince(startedAt)));
+  const doneCount = Object.values(state.days || {}).filter(x => x.completed).length;
+
+  box.innerHTML = `
+    <div class="stage-block">
+      <div class="stage-title"><h2 style="margin:0;font-size:1.4rem;">Continue Your Journey</h2></div>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;border-left:4px solid ${area.color};">
+        <div>
+          <span class="eyebrow">${area.icon} ${escapeHtml(area.title)} · Day ${Math.min(currentDay, 7)} of 7</span>
+          <h3 style="margin:0 0 4px;">${escapeHtml(j.title)}</h3>
+          <p style="margin:0;font-size:.88rem;">${doneCount} of 7 days complete</p>
+        </div>
+        <a href="journey.html#${j.slug}" class="btn btn-primary">Continue</a>
+      </div>
+    </div>`;
 }
 
-function dayCardHtml(program, dayObj, unlocked, completed, isToday, unlockDateLabel) {
+// ===================== Available journeys grid =====================
+function renderJourneysGrid(d) {
+  const box = $("journeysArea");
+  let html = `<div class="stage-block"><div class="stage-title"><h2 style="margin:0;font-size:1.4rem;">Available Journeys</h2></div><div class="grid grid-4">`;
+  JOURNEYS.forEach(j => {
+    const state = d.journeysState[j.slug];
+    const area = getArea(j.area);
+    const started = state && state.started;
+    const completed = state && state.completed;
+    const doneCount = started ? Object.values(state.days || {}).filter(x => x.completed).length : 0;
+    let badge = `<span class="badge badge-lock">Not started</span>`;
+    if (completed) badge = `<span class="badge badge-success">Completed</span>`;
+    else if (started) badge = `<span class="badge badge-warn">${doneCount}/7 days</span>`;
+    html += `
+      <a href="journey.html#${j.slug}" class="card" style="display:block;border-top:3px solid ${area.color};">
+        <span style="font-size:1.4rem;">${area.icon}</span>
+        <h3 style="font-size:1rem;margin:8px 0 6px;">${escapeHtml(j.title)}</h3>
+        ${badge}
+      </a>`;
+  });
+  html += `</div></div>`;
+  box.innerHTML = html;
+}
+
+// ===================== Completed journeys =====================
+function renderCompleted(d) {
+  const box = $("completedArea");
+  if (!d.completed.length) { box.innerHTML = ""; return; }
+  box.innerHTML = `
+    <div class="stage-block">
+      <div class="stage-title"><h2 style="margin:0;font-size:1.4rem;">Completed Journeys</h2></div>
+      <div class="grid grid-4">
+        ${d.completed.map(j => {
+          const area = getArea(j.area);
+          return `<a href="journey.html#${j.slug}" class="card" style="display:block;">
+            <span style="font-size:1.4rem;">${area.icon}</span>
+            <h3 style="font-size:1rem;margin:8px 0 6px;">${escapeHtml(j.title)}</h3>
+            <span class="badge badge-success">Completed</span>
+          </a>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+
+// ===================== 21-Day Alignment Journey (paid) =====================
+function dayCardHtml(dayObj, unlocked, completed, isToday, unlockDateLabel) {
   const statusIcon = completed ? "✅" : (unlocked ? "" : "🔒");
   const cls = ["day-card"];
   if (!unlocked) cls.push("locked");
   if (completed) cls.push("completed");
   if (isToday) cls.push("today");
   return `
-    <div class="${cls.join(" ")}" data-program="${program}" data-day="${dayObj.day}" data-unlocked="${unlocked}">
+    <div class="${cls.join(" ")}" data-day="${dayObj.day}" data-unlocked="${unlocked}">
       <div>
         <div class="d-num">Day ${dayObj.day}</div>
         <div class="d-title">${escapeHtml(dayObj.title)}</div>
@@ -153,30 +210,17 @@ function dayCardHtml(program, dayObj, unlocked, completed, isToday, unlockDateLa
     </div>`;
 }
 
-function renderFreeGrid(d) {
-  $("freeStageTag").textContent = `${d.freeCompletedCount} / 7 complete`;
-  const html = FREE_RESET.map(dayObj => {
-    const unlocked = isAdmin || d.freeCurrentDay >= dayObj.day;
-    const prog = d.freeProgress[dayObj.day];
-    const completed = !!(prog && prog.completed);
-    const isToday = unlocked && !completed && (isAdmin ? true : d.freeCurrentDay === dayObj.day);
-    const unlockLabel = formatUnlockDate(d.freeTrialStart, dayObj.day);
-    return dayCardHtml("free", dayObj, unlocked, completed, isToday, unlockLabel);
-  }).join("");
-  $("freeGrid").innerHTML = html;
-  attachDayCardHandlers($("freeGrid"));
-}
-
 function renderChallengeArea(d) {
   const wrap = $("challengeArea");
   if (!d.effectiveEnrolled) {
     const seatsNote = PRICING.founding.seatsTotal;
     wrap.innerHTML = `
+      <div class="divider" style="margin:50px 0;"></div>
       <div class="gate-card">
-        <h2 style="font-size:1.5rem;">🔒 The 21-Day Challenge</h2>
-        <p>Four stages — Calm, Truth, Choice, Practice — one real day at a time. Unlock it to keep going past the free reset.</p>
+        <h2 style="font-size:1.5rem;">🔒 The 21-Day Alignment Journey</h2>
+        <p>The flagship ASTITVA experience — all four life areas brought together. Four stages — Calm, Truth, Choice, Practice — one real day at a time.</p>
         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px;">
-          <button class="btn btn-primary" id="gateEnrollBtn" type="button">Unlock the 21-Day Challenge</button>
+          <button class="btn btn-primary" id="gateEnrollBtn" type="button">Unlock the 21-Day Alignment Journey</button>
         </div>
         <p class="form-hint" style="margin-top:14px;">Founding Cohort price £47 (first ${seatsNote}) · Standard price £147 after</p>
       </div>`;
@@ -184,7 +228,7 @@ function renderChallengeArea(d) {
     return;
   }
 
-  let html = `<div class="divider" style="margin:50px 0;"></div><h2 style="font-size:1.7rem;margin-bottom:6px;">Your 21-Day Challenge</h2><p style="margin-bottom:30px;">One real day unlocks at a time — come back daily.</p>`;
+  let html = `<div class="divider" style="margin:50px 0;"></div><h2 style="font-size:1.7rem;margin-bottom:6px;">Your 21-Day Alignment Journey</h2><p style="margin-bottom:30px;">One real day unlocks at a time — come back daily.</p>`;
   CHALLENGE_STAGES.forEach(stage => {
     const daysInStage = CHALLENGE.filter(dObj => dObj.day >= stage.range[0] && dObj.day <= stage.range[1]);
     const stageCompleted = daysInStage.filter(dObj => d.challengeProgress[dObj.day] && d.challengeProgress[dObj.day].completed).length;
@@ -202,7 +246,7 @@ function renderChallengeArea(d) {
             const completed = !!(prog && prog.completed);
             const isToday = unlocked && !completed && (isAdmin ? false : d.challengeCurrentDay === dayObj.day);
             const unlockLabel = formatUnlockDate(d.challengeStart, dayObj.day);
-            return dayCardHtml("challenge", dayObj, unlocked, completed, isToday, unlockLabel);
+            return dayCardHtml(dayObj, unlocked, completed, isToday, unlockLabel);
           }).join("")}
         </div>
       </div>`;
@@ -217,46 +261,44 @@ function renderExpertCta(d) {
   if (d.challengeDone) {
     html = `
       <div class="card" style="text-align:center;padding:44px;margin-top:20px;">
-        <h2 style="font-size:1.4rem;">You completed all 21 days 🎉</h2>
-        <p>If there's still something you want to talk through, book a live 1:1 video session with Murti — right here on the site.</p>
+        <h2 style="font-size:1.4rem;">You completed all 21 days.</h2>
+        <p>Something has shifted. If there's still something you want to talk through, book a live 1:1 video session with Murti — right here on the site.</p>
         <a href="expert.html" class="btn btn-gold">Talk to an Expert</a>
       </div>`;
   } else {
     html = `
       <div class="card" style="text-align:center;padding:34px;margin-top:20px;">
-        <p style="margin:0;">Prefer to talk it through with a person? You can <a href="expert.html" style="color:var(--terracotta);font-weight:700;">book a 1:1 session with Murti</a> at any point in your journey.</p>
+        <p style="margin:0;">Sometimes you don't need more information. You just need someone to talk to. <a href="expert.html" style="color:var(--terracotta);font-weight:700;">Connect with Murti</a> at any point in your journey.</p>
       </div>`;
   }
   box.innerHTML = html;
 }
 
-// ===================== Day card click -> modal =====================
+// ===================== 21-Day day card click -> modal =====================
 function attachDayCardHandlers(scope) {
   scope.querySelectorAll(".day-card").forEach(card => {
     card.addEventListener("click", () => {
       const unlocked = card.dataset.unlocked === "true";
-      const program = card.dataset.program;
       const day = parseInt(card.dataset.day, 10);
       if (!unlocked) {
         toast("This day hasn't unlocked yet — one real day at a time.", "");
         return;
       }
-      openDayModal(program, day);
+      openDayModal(day);
     });
   });
 }
 
-function getDayObj(program, day) {
-  return program === "free" ? FREE_RESET.find(x => x.day === day) : CHALLENGE.find(x => x.day === day);
+function getDayObj(day) {
+  return CHALLENGE.find(x => x.day === day);
 }
-function getProgressEntry(program, day) {
-  const store = program === "free" ? (userData.freeProgress || {}) : (userData.challengeProgress || {});
-  return store[day];
+function getProgressEntry(day) {
+  return (userData.challengeProgress || {})[day];
 }
 
-function openDayModal(program, day) {
-  const dayObj = getDayObj(program, day);
-  const existing = getProgressEntry(program, day);
+function openDayModal(day) {
+  const dayObj = getDayObj(day);
+  const existing = getProgressEntry(day);
   const body = $("dayModalBody");
 
   let checkInHtml = "";
@@ -296,42 +338,29 @@ function openDayModal(program, day) {
         </div>
         <button class="btn btn-primary btn-block" id="ciSubmit" type="button">Mark Day ${day} Complete</button>
       </div>`;
-  } else if (ci.type === "satisfaction") {
-    checkInHtml = `
-      <div class="modal-section">
-        <h4>${escapeHtml(ci.question)}</h4>
-        <div class="radio-scale">
-          ${ci.options.map((opt, i) => `
-            <div class="radio-opt">
-              <input type="radio" name="ciSat" id="ciSat${i}" value="${opt.value}">
-              <label for="ciSat${i}">${escapeHtml(opt.label)}</label>
-            </div>`).join("")}
-        </div>
-        <button class="btn btn-primary btn-block" id="ciSubmit" type="button">Submit &amp; See What's Next</button>
-      </div>`;
   }
 
   body.innerHTML = `
-    <span class="badge ${program === "free" ? "badge-warn" : "badge-success"}" style="margin-bottom:14px;">${program === "free" ? "Free 7-Day Reset" : "21-Day Challenge"} · Day ${day}</span>
+    <span class="badge badge-success" style="margin-bottom:14px;">21-Day Alignment Journey · Day ${day}</span>
     <h2 style="font-size:1.5rem;">${escapeHtml(dayObj.title)}</h2>
     <p style="color:var(--ink-soft);">${escapeHtml(dayObj.focus)}</p>
     <div class="video-placeholder"><div class="play">▶</div></div>
-    <div class="modal-section"><h4>Watch</h4><p>${escapeHtml(dayObj.watch)}</p></div>
+    <div class="modal-section"><h4>Understand</h4><p>${escapeHtml(dayObj.watch)}</p></div>
     <div class="modal-section"><h4>Reflect</h4><p>${escapeHtml(dayObj.reflect)}</p></div>
-    <div class="modal-section"><h4>Apply</h4><p>${escapeHtml(dayObj.apply)}</p></div>
-    <div class="modal-section"><h4>Experience</h4><p>${escapeHtml(dayObj.experience)}</p></div>
+    <div class="modal-section"><h4>Act</h4><p>${escapeHtml(dayObj.apply)}</p></div>
+    <div class="modal-section"><h4>Notice</h4><p>${escapeHtml(dayObj.experience)}</p></div>
     ${checkInHtml}
   `;
 
   const submitBtn = $("ciSubmit");
   if (submitBtn) {
-    submitBtn.addEventListener("click", () => handleCheckInSubmit(program, day, ci));
+    submitBtn.addEventListener("click", () => handleCheckInSubmit(day, ci));
   }
 
   $("dayModal").classList.add("open");
 }
 
-async function handleCheckInSubmit(program, day, ci) {
+async function handleCheckInSubmit(day, ci) {
   let payload = {};
   if (ci.type === "text") {
     const val = ($("ciAnswer").value || "").trim();
@@ -346,21 +375,13 @@ async function handleCheckInSubmit(program, day, ci) {
     const checked = document.querySelector('input[name="ciScale"]:checked');
     if (!checked) { toast("Please choose an option.", "error"); return; }
     payload = { scale: checked.value };
-  } else if (ci.type === "satisfaction") {
-    const checked = document.querySelector('input[name="ciSat"]:checked');
-    if (!checked) { toast("Please choose an option.", "error"); return; }
-    payload = { satisfaction: checked.value };
   }
 
-  const fieldPath = program === "free" ? `freeProgress.${day}` : `challengeProgress.${day}`;
   const entry = { completed: true, completedAt: Timestamp.fromDate(new Date()), ...payload };
-  const updates = { [fieldPath]: entry };
-  if (program === "free" && day === 7 && payload.satisfaction) {
-    updates.satisfactionResult = payload.satisfaction;
-  }
+  const updates = { [`challengeProgress.${day}`]: entry };
   await patchUser(updates);
 
-  if (program === "challenge" && day === 21 && payload.text) {
+  if (day === 21 && payload.text) {
     await patchUser({
       testimonials: arrayUnion({ day: 21, text: payload.text, shareOk: !!payload.shareOk, name: currentUser.displayName || "" }),
       challengeCompleted: true
@@ -368,7 +389,7 @@ async function handleCheckInSubmit(program, day, ci) {
   }
 
   closeDayModal();
-  toast(`Day ${day} complete!`, "success");
+  toast(day === 21 ? "Something has shifted. Take a moment to notice it." : "You've taken another step.", "success");
   renderAll();
 }
 
@@ -384,7 +405,7 @@ async function getSeatsTaken() {
   } catch (e) { return 0; }
 }
 
-async function openEnrollModal(preselect) {
+async function openEnrollModal() {
   const taken = await getSeatsTaken();
   const total = PRICING.founding.seatsTotal;
   const seatsLeft = Math.max(total - taken, 0);
@@ -392,7 +413,7 @@ async function openEnrollModal(preselect) {
 
   const body = $("enrollModalBody");
   body.innerHTML = `
-    <h2 style="font-size:1.4rem;">Unlock the 21-Day Challenge</h2>
+    <h2 style="font-size:1.4rem;">Unlock the 21-Day Alignment Journey</h2>
     <p style="color:var(--ink-soft);">Four stages, one real day at a time, ending with the option to talk to an expert.</p>
     <div style="display:flex;flex-direction:column;gap:14px;margin-top:20px;">
       ${foundingAvailable ? `
@@ -425,11 +446,11 @@ $("enrollModal").addEventListener("click", (e) => { if (e.target.id === "enrollM
 
 function startCheckout(plan) {
   const amount = plan === "founding" ? PRICING.founding.amount : PRICING.standard.amount;
-  const label = plan === "founding" ? "21-Day Challenge — Founding Cohort" : "21-Day Challenge — Standard";
+  const label = plan === "founding" ? "21-Day Alignment Journey — Founding Cohort" : "21-Day Alignment Journey — Standard";
   openCheckout({
     amount,
     label,
-    description: "ASTITVA 21-Day Alignment Challenge",
+    description: "ASTITVA 21-Day Alignment Journey",
     email: currentUser.email,
     name: currentUser.displayName,
     onSuccess: async (paymentId, meta) => {

@@ -32,6 +32,7 @@
     <ul class="nav-links" id="navLinks">
       <li><a href="index.html">Home</a></li>
       <li><a href="journeys.html">Journeys</a></li>
+      <li><a href="life-assessment.html">Life Assessment</a></li>
       <li><a href="dashboard.html" class="active">My Program</a></li>
       <li><a href="expert.html">Talk to an Expert</a></li>
     </ul>
@@ -59,19 +60,16 @@
 <main class="section" id="dashMain">
   <div class="container">
 
-    <div id="satisfactionBanner"></div>
+    <!-- Continue your journey -->
+    <div id="continueArea"></div>
 
-    <!-- Free 7-Day Reset -->
-    <div class="stage-block" id="freeStageBlock">
-      <div class="stage-title">
-        <h2 style="margin:0;font-size:1.5rem;">Free 7-Day Reset</h2>
-        <span class="tag" id="freeStageTag">0 / 7 complete</span>
-      </div>
-      <p style="max-width:640px;">One new day unlocks every 24 hours from the moment you signed up. Come back daily — each day builds on the last.</p>
-      <div class="day-grid" id="freeGrid"></div>
-    </div>
+    <!-- Available journeys (17, grouped by life area) -->
+    <div id="journeysArea"></div>
 
-    <!-- 21-Day Challenge -->
+    <!-- Completed journeys -->
+    <div id="completedArea"></div>
+
+    <!-- 21-Day Alignment Journey -->
     <div id="challengeArea"></div>
 
     <!-- Expert CTA -->

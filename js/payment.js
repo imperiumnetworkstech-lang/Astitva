@@ -51,7 +51,7 @@ export async function openCheckout(opts) {
     name: "ASTITVA",
     description: description || label,
     prefill: { email, name },
-    theme: { color: "#C1622D" },
+    theme: { color: "#3A5548" },
     handler: function (response) {
       onSuccess && onSuccess(response.razorpay_payment_id, { test: false });
     },

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The ASTITVA Life Assessment</title>
+<meta name="description" content="A mirror, not a quiz. Discover where you stand today across the five pillars of a conscious life.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕉️</text></svg>">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="page-loader" id="pageLoader" style="display:none;"><div class="loading-spinner"></div></div>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="index.html" class="brand">
+      <span class="brand-mark">ASTITVA</span>
+      <span class="brand-tag">A Way of Living</span>
+    </a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="journeys.html">Journeys</a></li>
+      <li><a href="life-assessment.html" class="active">Life Assessment</a></li>
+      <li><a href="expert.html">Talk to an Expert</a></li>
+    </ul>
+    <div class="nav-actions">
+      <div id="navAuthSlot" style="display:flex;gap:10px;align-items:center;"></div>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu">☰</button>
+    </div>
+  </div>
+</nav>
+
+<main class="section">
+  <div class="container" style="max-width:760px;" id="assessContainer"></div>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <span class="brand-mark" style="color:#fff;">ASTITVA</span>
+        <p style="color:#B7AD9B;font-size:.88rem;margin-top:10px;max-width:280px;">A Way of Living. Life education, not therapy — one idea, one action, every day.</p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <a href="index.html">Home</a>
+        <a href="journeys.html">Journeys</a>
+        <a href="life-assessment.html">Life Assessment</a>
+        <a href="expert.html">Talk to an Expert</a>
+      </div>
+      <div>
+        <h4>Account</h4>
+        <a href="dashboard.html">My program</a>
+        <a href="profile.html">My profile</a>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms &amp; Conditions</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year></span> ASTITVA. All rights reserved.</span>
+      <span>London Pilot · United Kingdom</span>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="js/main.js"></script>
+<script type="module" src="js/life-assessment-runner.js"></script>
+</body>
+</html>

@@ -53,16 +53,23 @@ function render() {
   $("infoJoined").textContent = joined ? joined.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—";
 
   const isAdmin = isAdminEmail(currentUser.email);
-  let planText = "Free 7-Day Reset";
+  const journeysState = userData.journeys || {};
+  const completedCount = Object.values(journeysState).filter(j => j.completed).length;
+  const inProgressCount = Object.values(journeysState).filter(j => j.started && !j.completed).length;
+
+  let planText = "Exploring free journeys";
+  if (completedCount) planText = `${completedCount} journey${completedCount === 1 ? "" : "s"} completed`;
+  else if (inProgressCount) planText = `${inProgressCount} journey${inProgressCount === 1 ? "" : "s"} in progress`;
   if (isAdmin) planText = "Admin — full access";
-  else if (userData.enrolled) planText = userData.enrolledPlan === "founding" ? `21-Day Challenge (Founding £${PRICING.founding.amount})` : `21-Day Challenge (£${PRICING.standard.amount})`;
+  else if (userData.enrolled) planText = userData.enrolledPlan === "founding" ? `21-Day Alignment Journey (Founding £${PRICING.founding.amount})` : `21-Day Alignment Journey (£${PRICING.standard.amount})`;
   $("infoPlan").textContent = planText;
 
   const badges = [];
   if (isAdmin) badges.push(`<span class="badge badge-warn">Admin</span>`);
-  if (userData.enrolled) badges.push(`<span class="badge badge-success">21-Day Challenge</span>`);
-  else badges.push(`<span class="badge badge-lock">Free Reset</span>`);
-  if (userData.challengeCompleted) badges.push(`<span class="badge badge-success">Completed 21 Days</span>`);
+  if (userData.enrolled) badges.push(`<span class="badge badge-success">21-Day Alignment Journey</span>`);
+  if (completedCount) badges.push(`<span class="badge badge-success">${completedCount} Journey${completedCount === 1 ? "" : "s"} Completed</span>`);
+  if (!isAdmin && !userData.enrolled && !completedCount) badges.push(`<span class="badge badge-lock">Just Getting Started</span>`);
+  if (userData.challengeCompleted) badges.push(`<span class="badge badge-success">21-Day Alignment Complete</span>`);
   $("profileBadges").innerHTML = badges.join("");
 }
 
