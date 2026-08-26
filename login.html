@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Log In or Start Free — ASTITVA</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕉️</text></svg>">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<script>
+(function () {
+  if (location.protocol === "file:") {
+    document.addEventListener("DOMContentLoaded", function () {
+      var b = document.createElement("div");
+      b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;background:#B23A2E;color:#fff;padding:14px 20px;font-family:sans-serif;font-size:14px;text-align:center;line-height:1.5;";
+      b.innerHTML = "⚠️ This page was opened directly as a file, so sign-in and the rest of the app can't load. Run <code style=\"background:rgba(255,255,255,.25);padding:2px 7px;border-radius:4px;\">npx serve astitva-website</code> from a terminal, then open the http://localhost link it prints. Full steps are in README.md.";
+      document.body.prepend(b);
+    });
+  }
+})();
+</script>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="index.html" class="brand">
+      <span class="brand-mark">ASTITVA</span>
+      <span class="brand-tag">A Way of Living</span>
+    </a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="journeys.html">Journeys</a></li>
+      <li><a href="index.html#pricing">Pricing</a></li>
+    </ul>
+    <div class="nav-actions">
+      <div id="navAuthSlot" style="display:flex;gap:10px;align-items:center;"></div>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu">☰</button>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="auth-card">
+    <div class="auth-tabs">
+      <div class="auth-tab" id="tabLogin">Log In</div>
+      <div class="auth-tab" id="tabSignup">Start Free</div>
+    </div>
+
+    <div id="formError" class="form-error"></div>
+    <div id="formSuccess" class="form-success"></div>
+
+    <!-- Sign up form -->
+    <form id="signupForm" style="display:none;">
+      <div class="form-group">
+        <label for="suName">Name</label>
+        <input type="text" id="suName" required placeholder="Your first name">
+      </div>
+      <div class="form-group">
+        <label for="suEmail">Email</label>
+        <input type="email" id="suEmail" required placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <label for="suPassword">Password</label>
+        <input type="password" id="suPassword" required minlength="6" placeholder="At least 6 characters">
+      </div>
+      <div class="checkbox-row" style="margin-bottom:18px;">
+        <input type="checkbox" id="suConsent" required>
+        <label for="suConsent">I agree to the <a href="terms.html" target="_blank" style="color:var(--terracotta);">Terms</a> and <a href="privacy.html" target="_blank" style="color:var(--terracotta);">Privacy Policy</a>, and understand ASTITVA is life education, not therapy or medical treatment.</label>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="suSubmit">
+        <span class="btn-label">Create Free Account</span>
+      </button>
+    </form>
+
+    <!-- Log in form -->
+    <form id="loginForm">
+      <div class="form-group">
+        <label for="liEmail">Email</label>
+        <input type="email" id="liEmail" required placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <label for="liPassword">Password</label>
+        <input type="password" id="liPassword" required placeholder="Your password">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="liSubmit">
+        <span class="btn-label">Log In</span>
+      </button>
+      <p style="text-align:center;margin-top:14px;"><a href="#" id="forgotLink" style="font-size:.82rem;color:var(--ink-faint);">Forgot your password?</a></p>
+    </form>
+
+    <div style="display:flex;align-items:center;gap:12px;margin:22px 0;">
+      <div style="flex:1;height:1px;background:var(--border);"></div>
+      <span style="font-size:.78rem;color:var(--ink-faint);">or</span>
+      <div style="flex:1;height:1px;background:var(--border);"></div>
+    </div>
+    <button type="button" class="btn btn-outline btn-block" id="googleBtn">Continue with Google</button>
+
+    <p class="form-hint" style="text-align:center;margin-top:18px;">Your first day starts the moment you sign up — no card needed for the free 7 days.</p>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <span class="brand-mark" style="color:#fff;">ASTITVA</span>
+        <p style="color:#B7AD9B;font-size:.88rem;margin-top:10px;max-width:280px;">A Way of Living. Life education, not therapy — eight minutes a day, built by founder Murti Kerkar, author of <em>Truth</em>.</p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <a href="index.html">Home</a>
+        <a href="journeys.html">Journeys</a>
+        <a href="index.html#pricing">Pricing</a>
+        <a href="expert.html">Talk to an Expert</a>
+      </div>
+      <div>
+        <h4>Account</h4>
+        <a href="login.html">Log in</a>
+        <a href="login.html#signup">Start free</a>
+        <a href="dashboard.html">My program</a>
+        <a href="profile.html">My profile</a>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms &amp; Conditions</a>
+      </div>
+    </div>
+    <div class="crisis-box">
+      <strong>Not a substitute for care.</strong> ASTITVA is life education, not therapy or medical treatment. If you're in crisis or need urgent support, please contact <strong>NHS 111</strong> or <strong>Samaritans on 116 123</strong> (UK, free, 24/7).
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year></span> ASTITVA. All rights reserved.</span>
+      <span>London Pilot · United Kingdom</span>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="js/main.js"></script>
+<script type="module">
+  import { signUp, logIn, googleAuth, resetPassword, friendlyAuthError, watchAuth } from "./js/auth.js";
+
+  // Hash-based routing (e.g. #signup, #signup-founding) — query strings get
+  // stripped by some static hosts' clean-URL redirects, hashes always survive.
+  const hash = location.hash.replace("#", "");
+  const mode = hash.startsWith("signup") ? "signup" : (hash.startsWith("login") ? "login" : null);
+  const plan = hash.includes("founding") ? "founding" : (hash.includes("standard") ? "standard" : null);
+  const redirectTarget = () => "dashboard.html" + (plan ? `#${encodeURIComponent(plan)}` : "");
+
+  // If already logged in, skip straight to dashboard
+  watchAuth(user => { if (user) location.href = redirectTarget(); });
+
+  const tabLogin = document.getElementById("tabLogin");
+  const tabSignup = document.getElementById("tabSignup");
+  const loginForm = document.getElementById("loginForm");
+  const signupForm = document.getElementById("signupForm");
+  const errBox = document.getElementById("formError");
+  const okBox = document.getElementById("formSuccess");
+
+  function showTab(which) {
+    errBox.classList.remove("show"); okBox.classList.remove("show");
+    if (which === "signup") {
+      tabSignup.classList.add("active"); tabLogin.classList.remove("active");
+      signupForm.style.display = "block"; loginForm.style.display = "none";
+    } else {
+      tabLogin.classList.add("active"); tabSignup.classList.remove("active");
+      loginForm.style.display = "block"; signupForm.style.display = "none";
+    }
+  }
+  tabLogin.addEventListener("click", () => showTab("login"));
+  tabSignup.addEventListener("click", () => showTab("signup"));
+  showTab(mode === "signup" ? "signup" : "login");
+
+  function setBusy(btn, busy, label) {
+    btn.disabled = busy;
+    btn.querySelector(".btn-label").textContent = busy ? "Please wait…" : label;
+  }
+
+  // Errors are shown in three places at once so they can't be missed
+  // regardless of scroll position: the inline red box, a bottom-right toast,
+  // and the box is scrolled into view.
+  function showError(msg) {
+    okBox.classList.remove("show");
+    errBox.textContent = msg;
+    errBox.classList.add("show");
+    errBox.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (window.astitvaToast) window.astitvaToast(msg, "error");
+  }
+  function showSuccessMsg(msg) {
+    errBox.classList.remove("show");
+    okBox.textContent = msg;
+    okBox.classList.add("show");
+    okBox.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (window.astitvaToast) window.astitvaToast(msg, "success");
+  }
+
+  signupForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errBox.classList.remove("show");
+    const btn = document.getElementById("suSubmit");
+    setBusy(btn, true, "Create Free Account");
+    try {
+      await signUp(
+        document.getElementById("suName").value.trim(),
+        document.getElementById("suEmail").value.trim(),
+        document.getElementById("suPassword").value
+      );
+      location.href = redirectTarget();
+    } catch (err) {
+      showError(friendlyAuthError(err));
+      setBusy(btn, false, "Create Free Account");
+    }
+  });
+
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errBox.classList.remove("show");
+    const btn = document.getElementById("liSubmit");
+    setBusy(btn, true, "Log In");
+    try {
+      await logIn(document.getElementById("liEmail").value.trim(), document.getElementById("liPassword").value);
+      location.href = redirectTarget();
+    } catch (err) {
+      showError(friendlyAuthError(err));
+      setBusy(btn, false, "Log In");
+    }
+  });
+
+  document.getElementById("googleBtn").addEventListener("click", async () => {
+    errBox.classList.remove("show");
+    try {
+      await googleAuth();
+      location.href = redirectTarget();
+    } catch (err) {
+      showError(friendlyAuthError(err));
+    }
+  });
+
+  document.getElementById("forgotLink").addEventListener("click", async (e) => {
+    e.preventDefault();
+    const email = document.getElementById("liEmail").value.trim();
+    if (!email) { showError("Enter your email above first, then click 'Forgot your password?'"); return; }
+    try {
+      await resetPassword(email);
+      showSuccessMsg("Password reset email sent — check your inbox.");
+    } catch (err) {
+      showError(friendlyAuthError(err));
+    }
+  });
+</script>
+</body>
+</html>

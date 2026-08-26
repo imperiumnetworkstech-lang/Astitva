@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile — ASTITVA</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕉️</text></svg>">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<script>
+(function () {
+  if (location.protocol === "file:") {
+    document.addEventListener("DOMContentLoaded", function () {
+      var b = document.createElement("div");
+      b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;background:#B23A2E;color:#fff;padding:14px 20px;font-family:sans-serif;font-size:14px;text-align:center;line-height:1.5;";
+      b.innerHTML = "⚠️ This page was opened directly as a file, so sign-in and the rest of the app can't load. Run <code style=\"background:rgba(255,255,255,.25);padding:2px 7px;border-radius:4px;\">npx serve astitva-website</code> from a terminal, then open the http://localhost link it prints. Full steps are in README.md.";
+      document.body.prepend(b);
+    });
+  }
+})();
+</script>
+
+<div class="page-loader" id="pageLoader"><div class="loading-spinner"></div></div>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="index.html" class="brand">
+      <span class="brand-mark">ASTITVA</span>
+      <span class="brand-tag">A Way of Living</span>
+    </a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="journeys.html">Journeys</a></li>
+      <li><a href="dashboard.html">My Program</a></li>
+      <li><a href="expert.html">Talk to an Expert</a></li>
+    </ul>
+    <div class="nav-actions">
+      <div id="navAuthSlot" style="display:flex;gap:10px;align-items:center;"></div>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu">☰</button>
+    </div>
+  </div>
+</nav>
+
+<header class="dash-header">
+  <div class="container">
+    <span class="eyebrow">Your Account</span>
+    <h1>My Profile</h1>
+    <p>Add a photo and a few details so your program feels like yours.</p>
+  </div>
+</header>
+
+<main class="section" id="profileMain">
+  <div class="container">
+    <div class="profile-grid">
+
+      <div class="card" style="padding:34px;">
+        <div class="profile-photo-wrap">
+          <label class="avatar-edit-trigger" for="photoInput">
+            <span class="avatar avatar-lg" id="avatarPreview">?</span>
+            <span class="cam">📷</span>
+          </label>
+          <input type="file" id="photoInput" accept="image/*" style="display:none;">
+          <div class="profile-photo-btns">
+            <strong id="profileNameDisplay" style="font-size:1.1rem;">—</strong>
+            <span style="font-size:.82rem;color:var(--ink-faint);">Click the photo to change it</span>
+            <div class="profile-badges" id="profileBadges"></div>
+          </div>
+        </div>
+
+        <div id="formError" class="form-error"></div>
+        <div id="formSuccess" class="form-success"></div>
+
+        <form id="profileForm">
+          <div class="form-group">
+            <label for="pfName">Full name</label>
+            <input type="text" id="pfName" required placeholder="Your name">
+          </div>
+          <div class="form-group">
+            <label for="pfPhone">Phone number</label>
+            <input type="tel" id="pfPhone" placeholder="e.g. 07123 456789">
+          </div>
+          <div class="form-group">
+            <label for="pfCity">City</label>
+            <input type="text" id="pfCity" placeholder="e.g. Harrow, London">
+          </div>
+          <div class="form-group">
+            <label for="pfAbout">About you</label>
+            <textarea id="pfAbout" placeholder="What brought you to ASTITVA? (optional, just for you)"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" id="pfSubmit">
+            <span class="btn-label">Save Changes</span>
+          </button>
+        </form>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:24px;">
+        <div class="card">
+          <h3 style="font-size:1.05rem;">Account</h3>
+          <div class="info-row"><span class="k">Email</span><span class="v" id="infoEmail">—</span></div>
+          <div class="info-row"><span class="k">Member since</span><span class="v" id="infoJoined">—</span></div>
+          <div class="info-row"><span class="k">Plan</span><span class="v" id="infoPlan">—</span></div>
+        </div>
+
+        <div class="card">
+          <h3 style="font-size:1.05rem;">Security</h3>
+          <p style="font-size:.85rem;">Reset your password by email.</p>
+          <button class="btn btn-outline btn-block" id="resetPwBtn" type="button">Send Password Reset Email</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <span class="brand-mark" style="color:#fff;">ASTITVA</span>
+        <p style="color:#B7AD9B;font-size:.88rem;margin-top:10px;max-width:280px;">A Way of Living. Life education, not therapy — eight minutes a day, built by founder Murti Kerkar, author of <em>Truth</em>.</p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <a href="index.html">Home</a>
+        <a href="journeys.html">Journeys</a>
+        <a href="index.html#pricing">Pricing</a>
+        <a href="expert.html">Talk to an Expert</a>
+      </div>
+      <div>
+        <h4>Account</h4>
+        <a href="dashboard.html">My program</a>
+        <a href="profile.html">My profile</a>
+        <a href="login.html">Log in</a>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms &amp; Conditions</a>
+      </div>
+    </div>
+    <div class="crisis-box">
+      <strong>Not a substitute for care.</strong> ASTITVA is life education, not therapy or medical treatment. If you're in crisis or need urgent support, please contact <strong>NHS 111</strong> or <strong>Samaritans on 116 123</strong> (UK, free, 24/7).
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year></span> ASTITVA. All rights reserved.</span>
+      <span>London Pilot · United Kingdom</span>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="js/main.js"></script>
+<script type="module" src="js/profile.js"></script>
+</body>
+</html>

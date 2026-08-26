@@ -1,0 +1,218 @@
+// ===================== Admin dashboard =====================
+import { db, doc, getDoc, updateDoc, serverTimestamp, collection, getDocs, query, orderBy, isAdminEmail, PRICING } from "./firebase-config.js";
+import { watchAuth } from "./auth.js";
+import { toast } from "./main.js";
+
+const $ = (id) => document.getElementById(id);
+
+function toDate(ts) {
+  if (!ts) return null;
+  if (typeof ts.toDate === "function") return ts.toDate();
+  return new Date(ts);
+}
+function escapeHtml(str) {
+  const d = document.createElement("div");
+  d.textContent = str == null ? "" : String(str);
+  return d.innerHTML;
+}
+
+const BOOKING_STATUSES = ["pending_payment", "paid", "confirmed", "completed", "cancelled"];
+const TIME_LABELS = { "09:00": "9:00 AM", "10:00": "10:00 AM", "11:00": "11:00 AM", "12:00": "12:00 PM", "14:00": "2:00 PM", "15:00": "3:00 PM", "16:00": "4:00 PM", "17:00": "5:00 PM", "18:00": "6:00 PM" };
+function formatSlotDate(str) {
+  if (!str) return "—";
+  const d = new Date(str + "T00:00:00");
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+watchAuth(async (user) => {
+  if (!user || !isAdminEmail(user.email)) {
+    $("pageLoader").style.display = "none";
+    $("accessDenied").style.display = "block";
+    return;
+  }
+  await loadAdmin();
+  $("pageLoader").style.display = "none";
+  $("adminContent").style.display = "block";
+});
+
+async function loadAdmin() {
+  const [usersSnap, seatsSnap, bookingsSnap] = await Promise.all([
+    getDocs(query(collection(db, "users"), orderBy("createdAt", "desc"))).catch(() => getDocs(collection(db, "users"))),
+    getDoc(doc(db, "meta", "foundingCohort")),
+    getDocs(query(collection(db, "bookings"), orderBy("createdAt", "desc"))).catch(() => getDocs(collection(db, "bookings")))
+  ]);
+
+  const users = [];
+  usersSnap.forEach(d => users.push({ id: d.id, ...d.data() }));
+
+  const bookings = [];
+  bookingsSnap.forEach(d => bookings.push({ id: d.id, ...d.data() }));
+  renderBookings(bookings);
+
+  const seatsTaken = seatsSnap.exists() ? (seatsSnap.data().seatsTaken || 0) : 0;
+  const enrolledCount = users.filter(u => u.enrolled).length;
+  const day7Count = users.filter(u => u.freeProgress && u.freeProgress["7"] && u.freeProgress["7"].completed).length;
+  const day21Count = users.filter(u => u.challengeProgress && u.challengeProgress["21"] && u.challengeProgress["21"].completed).length;
+
+  $("adminStats").innerHTML = `
+    <div class="stat-pill"><div class="n">${users.length}</div><div class="l">Total Members</div></div>
+    <div class="stat-pill"><div class="n">${seatsTaken}/${PRICING.founding.seatsTotal}</div><div class="l">Founding Seats</div></div>
+    <div class="stat-pill"><div class="n">${enrolledCount}</div><div class="l">Enrolled (21-Day)</div></div>
+    <div class="stat-pill"><div class="n">${day7Count}</div><div class="l">Completed Day 7</div></div>
+    <div class="stat-pill"><div class="n">${day21Count}</div><div class="l">Completed Day 21</div></div>
+  `;
+
+  $("usersTableBody").innerHTML = users.map(u => {
+    const freeCompleted = u.freeProgress ? Object.values(u.freeProgress).filter(p => p.completed).length : 0;
+    const challengeCompleted = u.challengeProgress ? Object.values(u.challengeProgress).filter(p => p.completed).length : 0;
+    const joined = toDate(u.createdAt);
+    const satBadge = u.satisfactionResult
+      ? `<span class="badge ${u.satisfactionResult === "satisfied" ? "badge-success" : "badge-warn"}">${escapeHtml(u.satisfactionResult)}</span>`
+      : `<span class="badge badge-lock">—</span>`;
+    const admin = isAdminEmail(u.email);
+    return `
+      <tr>
+        <td>${escapeHtml(u.displayName || "—")}</td>
+        <td>${escapeHtml(u.email || "—")}</td>
+        <td>${admin ? `<span class="badge badge-warn">Admin</span>` : `<span class="badge badge-lock">Member</span>`}</td>
+        <td>${freeCompleted} / 7</td>
+        <td>${satBadge}</td>
+        <td>${u.enrolled ? `<span class="badge badge-success">${escapeHtml(u.enrolledPlan || "yes")}</span>` : `<span class="badge badge-lock">no</span>`}</td>
+        <td>${u.enrolled ? `${challengeCompleted} / 21` : "—"}</td>
+        <td>${joined ? joined.toLocaleDateString("en-GB") : "—"}</td>
+      </tr>`;
+  }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--ink-faint);">No members yet.</td></tr>`;
+
+  const testimonials = [];
+  users.forEach(u => {
+    (u.testimonials || []).forEach(t => testimonials.push({ ...t, email: u.email, displayName: u.displayName }));
+  });
+
+  $("testimonialsGrid").innerHTML = testimonials.length
+    ? testimonials.map(t => `
+      <div class="testimonial">
+        <div class="stars">★★★★★</div>
+        <p>"${escapeHtml(t.text)}"</p>
+        <div class="who">
+          <div class="avatar">${escapeHtml((t.displayName || t.email || "?")[0].toUpperCase())}</div>
+          <div>
+            <div class="who-name">${escapeHtml(t.displayName || t.email)}</div>
+            <div class="who-meta">Day ${t.day} · ${t.shareOk ? "OK to publish" : "Private — internal only"}</div>
+          </div>
+        </div>
+      </div>`).join("")
+    : `<div class="testimonial-empty" style="grid-column:1/-1;">No testimonials submitted yet.</div>`;
+}
+
+function renderBookings(bookings) {
+  const byId = {};
+  bookings.forEach(b => { byId[b.id] = b; });
+
+  $("bookingsTableBody").innerHTML = bookings.length ? bookings.map(b => {
+    const submitted = toDate(b.createdAt);
+    const emailSent = !!b.confirmationEmailSentAt;
+    return `
+      <tr data-booking-id="${b.id}" data-uid="${escapeHtml(b.uid || "")}">
+        <td>
+          ${escapeHtml(b.name)}<br>
+          <span style="color:var(--ink-faint);font-size:.78rem;">${escapeHtml(b.email)}</span><br>
+          <button class="btn btn-sm btn-outline bk-email-btn" type="button" style="margin-top:8px;">✉️ Send Email${emailSent ? " Again" : ""}</button>
+          ${emailSent ? `<div class="form-hint" style="margin-top:4px;">Sent</div>` : ""}
+        </td>
+        <td>${escapeHtml(b.phone)}</td>
+        <td>${formatSlotDate(b.preferredDate)}<br><span style="color:var(--ink-faint);font-size:.78rem;">${escapeHtml(TIME_LABELS[b.preferredTime] || b.preferredTime)}</span></td>
+        <td style="max-width:220px;white-space:normal;">${escapeHtml(b.message)}</td>
+        <td>${b.paid ? `<span class="badge badge-success">Paid</span>` : `<span class="badge badge-lock">Unpaid</span>`}</td>
+        <td>
+          <select class="bk-status-select" style="padding:6px 8px;border-radius:6px;border:1px solid var(--border);font-size:.82rem;">
+            ${BOOKING_STATUSES.map(s => `<option value="${s}" ${s === b.status ? "selected" : ""}>${s.replace("_", " ")}</option>`).join("")}
+          </select>
+        </td>
+        <td>${submitted ? submitted.toLocaleDateString("en-GB") : "—"}</td>
+        <td style="display:flex;flex-direction:column;gap:6px;">
+          <button class="btn btn-sm btn-outline bk-save-btn" type="button">Save</button>
+          ${!b.paid ? `<button class="btn btn-sm btn-gold bk-comp-btn" type="button">Grant Free</button>` : ""}
+        </td>
+      </tr>`;
+  }).join("") : `<tr><td colspan="8" style="text-align:center;color:var(--ink-faint);">No session requests yet.</td></tr>`;
+
+  document.querySelectorAll(".bk-save-btn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const row = btn.closest("tr");
+      const bookingId = row.dataset.bookingId;
+      const status = row.querySelector(".bk-status-select").value;
+      btn.disabled = true;
+      try {
+        await updateDoc(doc(db, "bookings", bookingId), { status });
+        toast("Status updated.", "success");
+      } catch (e) {
+        toast("Couldn't update status.", "error");
+      }
+      btn.disabled = false;
+    });
+  });
+
+  document.querySelectorAll(".bk-comp-btn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const row = btn.closest("tr");
+      const bookingId = row.dataset.bookingId;
+      const uid = row.dataset.uid;
+      btn.disabled = true;
+      try {
+        await updateDoc(doc(db, "bookings", bookingId), { paid: true, status: "confirmed" });
+        if (uid) {
+          await updateDoc(doc(db, "users", uid), { expertSessionPaid: true, expertSessionAt: serverTimestamp() });
+        }
+        toast("Granted free access for this session.", "success");
+        await loadAdmin();
+      } catch (e) {
+        toast("Couldn't grant free access.", "error");
+        btn.disabled = false;
+      }
+    });
+  });
+
+  document.querySelectorAll(".bk-email-btn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const row = btn.closest("tr");
+      const bookingId = row.dataset.bookingId;
+      const booking = byId[bookingId];
+      if (!booking) return;
+      btn.disabled = true;
+      try {
+        // Marking it confirmed here is what makes the change show up in the
+        // member's own portal (expert.html reads booking.status).
+        await updateDoc(doc(db, "bookings", bookingId), {
+          status: "confirmed",
+          confirmationEmailSentAt: serverTimestamp()
+        });
+        toast("Marked confirmed — opening your email client…", "success");
+      } catch (e) {
+        toast("Couldn't update status, but opening your email client anyway.", "error");
+      }
+      window.open(buildConfirmationMailto(booking), "_blank");
+      await loadAdmin();
+    });
+  });
+}
+
+function buildConfirmationMailto(booking) {
+  const dateLabel = formatSlotDate(booking.preferredDate);
+  const timeLabel = TIME_LABELS[booking.preferredTime] || booking.preferredTime;
+  const subject = `Your ASTITVA 1:1 session — confirmed for ${dateLabel}`;
+  const body =
+`Hi ${booking.name},
+
+Your 1:1 session with Murti is confirmed:
+
+Date: ${dateLabel}
+Time: ${timeLabel} (London, UK time)
+
+On the day, just log back into your ASTITVA account and open "Talk to an Expert" — click "Join Your Session" there and it opens right on the site, no extra app needed.
+
+Looking forward to it.
+
+Warmly,
+The ASTITVA Team`;
+  return `mailto:${encodeURIComponent(booking.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}

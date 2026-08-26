@@ -1,0 +1,88 @@
+// ===================== Firebase Setup =====================
+// This is the config the user supplied for the "astitva-f4ace" project.
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  sendPasswordResetEmail,
+  GoogleAuthProvider,
+  signInWithPopup
+} from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  serverTimestamp,
+  Timestamp,
+  collection,
+  getDocs,
+  query,
+  orderBy,
+  increment,
+  arrayUnion
+} from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA3JIi02KO1kYYV1FjuaevPINLEGtsmtLA",
+  authDomain: "astitva-f4ace.firebaseapp.com",
+  projectId: "astitva-f4ace",
+  storageBucket: "astitva-f4ace.firebasestorage.app",
+  messagingSenderId: "847180956345",
+  appId: "1:847180956345:web:8a656832a10effecbcd168"
+};
+
+export const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+
+export {
+  onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  sendPasswordResetEmail,
+  GoogleAuthProvider,
+  signInWithPopup,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  serverTimestamp,
+  Timestamp,
+  collection,
+  getDocs,
+  query,
+  orderBy,
+  increment,
+  arrayUnion
+};
+
+// Emails in this list get free, unlocked access to everything (no payment gates)
+// and can open admin.html. Add more emails as needed.
+export const ADMIN_EMAILS = [
+  "avanteiapvtltd@gmail.com"
+];
+
+export function isAdminEmail(email) {
+  if (!email) return false;
+  return ADMIN_EMAILS.map(e => e.toLowerCase()).includes(email.toLowerCase());
+}
+
+// ---- Payment / integration placeholders ----
+// Replace these before going live. See README.md for setup steps.
+export const RAZORPAY_KEY_ID = "YOUR_RAZORPAY_KEY_ID";
+export const ZOOM_JOIN_URL = "https://zoom.us/wc/join/YOUR_MEETING_ID"; // Zoom web-client join link
+export const CALENDLY_URL = "https://calendly.com/YOUR-HANDLE/1-1-session";
+
+export const PRICING = {
+  founding: { amount: 47, seatsTotal: 50, label: "Founding Cohort" },
+  standard: { amount: 147, label: "Standard" },
+  expertSession: { amount: 75, label: "1:1 Session with Murti" }
+};
