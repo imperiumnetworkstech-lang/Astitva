@@ -115,7 +115,7 @@ const backToTop = document.createElement("button");
 backToTop.className = "back-to-top";
 backToTop.type = "button";
 backToTop.setAttribute("aria-label", "Back to top");
-backToTop.innerHTML = "↑";
+backToTop.innerHTML = '<i class="bi bi-arrow-up"></i>';
 document.body.appendChild(backToTop);
 backToTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 window.addEventListener("scroll", () => {

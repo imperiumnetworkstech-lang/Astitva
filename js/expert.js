@@ -3,12 +3,13 @@
 // -> pay (or free instantly if admin) -> request sits as a booking doc that the
 // admin dashboard can see and manage.
 import {
-  db, doc, collection, getDoc, setDoc, updateDoc, serverTimestamp,
+  db, doc, collection, getDoc, setDoc, updateDoc, serverTimestamp, increment,
   isAdminEmail, PRICING, ZOOM_JOIN_URL, CALENDLY_URL
 } from "./firebase-config.js";
 import { watchAuth, ensureUserDoc } from "./auth.js";
 import { toast } from "./main.js";
 import { openCheckout } from "./payment.js";
+import { LIFE_AREAS } from "./journeys-data.js";
 
 const $ = (id) => document.getElementById(id);
 let currentUser = null, userData = null, isAdmin = false;
@@ -107,6 +108,13 @@ function renderCohortCall() {
 }
 
 // ---------------- 1:1 expert session: request form -> payment -> status ----------------
+async function getTasterSeatsTaken() {
+  try {
+    const snap = await getDoc(doc(db, "meta", "freeTaster"));
+    return snap.exists() ? (snap.data().seatsTaken || 0) : 0;
+  } catch (e) { return 0; }
+}
+
 async function renderExpertSession() {
   let booking = null;
   if (userData.expertBookingId) {
@@ -115,17 +123,38 @@ async function renderExpertSession() {
   }
 
   if (!booking || booking.status === "completed" || booking.status === "cancelled") {
-    renderBookingForm(booking);
+    await renderBookingForm(booking);
   } else {
     renderBookingStatus(booking);
   }
 }
 
-function renderBookingForm(previousBooking) {
+let sessionType = "standard"; // "standard" | "taster" — which card is selected on the booking form
+
+async function renderBookingForm(previousBooking) {
+  const tasterTaken = await getTasterSeatsTaken();
+  const tasterSeatsLeft = Math.max(PRICING.freeTaster.seatsTotal - tasterTaken, 0);
+  const tasterAvailable = tasterSeatsLeft > 0 && !userData.usedFreeTaster && !isAdmin;
+  sessionType = tasterAvailable ? "taster" : "standard";
+
   $("expertSessionBody").innerHTML = `
     ${previousBooking ? `<p class="badge ${STATUS_LABEL[previousBooking.status]?.cls || "badge-lock"}" style="margin-bottom:14px;">Previous session: ${escapeHtml(STATUS_LABEL[previousBooking.status]?.text || previousBooking.status)}</p>` : ""}
-    <div class="price" style="font-size:1.8rem;margin:6px 0 4px;">£${PRICING.expertSession.amount} <span style="font-size:.8rem;color:var(--ink-faint);font-weight:500;">/ 45-min session</span></div>
-    <p style="font-size:.88rem;color:var(--ink-soft);margin-bottom:18px;">Tell us a bit about you and when works — Murti (or the team) will confirm your exact slot.</p>
+
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
+      ${tasterAvailable ? `
+      <label class="session-type-opt" style="display:flex;align-items:center;gap:12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:14px;cursor:pointer;">
+        <input type="radio" name="sessionType" value="taster" checked style="width:auto;">
+        <span><strong>Free Taster — 30 min</strong><br><span class="form-hint">${tasterSeatsLeft} of ${PRICING.freeTaster.seatsTotal} founding spots left · one area of your choice</span></span>
+      </label>` : `
+      <div style="border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:14px;opacity:.55;">
+        <strong>Free Taster — 30 min</strong><br><span class="form-hint">${userData.usedFreeTaster ? "You've already used your free taster session." : "All founding taster spots have been claimed."}</span>
+      </div>`}
+      <label class="session-type-opt" style="display:flex;align-items:center;gap:12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:14px;cursor:pointer;">
+        <input type="radio" name="sessionType" value="standard" ${tasterAvailable ? "" : "checked"} style="width:auto;">
+        <span><strong>Full Session — 60 min</strong><br><span class="form-hint">£${PRICING.expertSession.amount} · a deeper, focused conversation with Murti</span></span>
+      </label>
+    </div>
+
     <form id="bookingForm">
       <div class="form-group">
         <label for="bkName">Your name</label>
@@ -139,40 +168,69 @@ function renderBookingForm(previousBooking) {
         <label for="bkPhone">Phone number</label>
         <input type="tel" id="bkPhone" required placeholder="e.g. 07123 456789">
       </div>
-      <div class="form-group">
-        <label for="bkDate">Preferred date</label>
-        <input type="date" id="bkDate" required min="${tomorrowStr()}">
-      </div>
-      <div class="form-group">
-        <label for="bkTime">Preferred time (London, UK)</label>
-        <select id="bkTime" required>
-          <option value="">Select a time</option>
-          ${TIME_SLOTS.map(t => `<option value="${t.value}">${t.label}</option>`).join("")}
+      <div id="areaFieldWrap" class="form-group" style="display:${sessionType === "taster" ? "block" : "none"};">
+        <label for="bkArea">Which area would you like to focus on?</label>
+        <select id="bkArea">
+          <option value="">Select an area</option>
+          ${LIFE_AREAS.map(a => `<option value="${a.slug}">${escapeHtml(a.title)}</option>`).join("")}
         </select>
+      </div>
+      <div id="dateTimeFieldWrap" style="display:${sessionType === "standard" ? "block" : "none"};">
+        <div class="form-group">
+          <label for="bkDate">Preferred date</label>
+          <input type="date" id="bkDate" min="${tomorrowStr()}">
+        </div>
+        <div class="form-group">
+          <label for="bkTime">Preferred time (London, UK)</label>
+          <select id="bkTime">
+            <option value="">Select a time</option>
+            ${TIME_SLOTS.map(t => `<option value="${t.value}">${t.label}</option>`).join("")}
+          </select>
+        </div>
       </div>
       <div class="form-group">
         <label for="bkMessage">What would you like to talk about?</label>
         <textarea id="bkMessage" required placeholder="A little context helps Murti prepare for your session"></textarea>
       </div>
       <button type="submit" class="btn btn-gold btn-block" id="bkSubmit">
-        <span class="btn-label">${isAdmin ? "Confirm Appointment — Admin (Free)" : `Request Appointment — then Pay £${PRICING.expertSession.amount}`}</span>
+        <span class="btn-label">${submitLabel()}</span>
       </button>
       <p class="form-hint" style="margin-top:10px;">We'll confirm your exact slot by email before the session.</p>
     </form>
   `;
+
+  document.querySelectorAll('input[name="sessionType"]').forEach(r => {
+    r.addEventListener("change", (e) => {
+      sessionType = e.target.value;
+      $("areaFieldWrap").style.display = sessionType === "taster" ? "block" : "none";
+      $("dateTimeFieldWrap").style.display = sessionType === "standard" ? "block" : "none";
+      $("bkSubmit").querySelector(".btn-label").textContent = submitLabel();
+    });
+  });
   $("bookingForm").addEventListener("submit", handleBookingSubmit);
+}
+
+function submitLabel() {
+  if (isAdmin) return "Confirm Appointment — Admin (Free)";
+  if (sessionType === "taster") return "Claim My Free Taster Session";
+  return `Request Appointment — then Pay £${PRICING.expertSession.amount}`;
 }
 
 async function handleBookingSubmit(e) {
   e.preventDefault();
   const name = $("bkName").value.trim();
   const phone = $("bkPhone").value.trim();
-  const date = $("bkDate").value;
-  const time = $("bkTime").value;
   const message = $("bkMessage").value.trim();
-  if (!name || !phone || !date || !time || !message) {
-    toast("Please fill in every field.", "error");
-    return;
+  const isTaster = sessionType === "taster" && !isAdmin;
+
+  let area = "", date = "", time = "";
+  if (isTaster) {
+    area = $("bkArea").value;
+    if (!name || !phone || !area || !message) { toast("Please fill in every field.", "error"); return; }
+  } else {
+    date = $("bkDate").value;
+    time = $("bkTime").value;
+    if (!name || !phone || !date || !time || !message) { toast("Please fill in every field.", "error"); return; }
   }
 
   const btn = $("bkSubmit");
@@ -182,14 +240,16 @@ async function handleBookingSubmit(e) {
   const ref = doc(collection(db, "bookings"));
   const bookingData = {
     uid: currentUser.uid,
+    type: isTaster ? "taster" : "standard",
     name,
     email: currentUser.email,
     phone,
+    area: isTaster ? area : "",
     preferredDate: date,
     preferredTime: time,
     message,
-    status: isAdmin ? "confirmed" : "pending_payment",
-    paid: !!isAdmin,
+    status: (isAdmin || isTaster) ? "confirmed" : "pending_payment",
+    paid: !!(isAdmin || isTaster),
     createdAt: serverTimestamp()
   };
 
@@ -197,12 +257,21 @@ async function handleBookingSubmit(e) {
     await setDoc(ref, bookingData);
     await updateDoc(doc(db, "users", currentUser.uid), {
       expertBookingId: ref.id,
-      ...(isAdmin ? { expertSessionPaid: true, expertSessionAt: serverTimestamp() } : {})
+      ...((isAdmin || isTaster) ? { expertSessionPaid: true, expertSessionAt: serverTimestamp() } : {}),
+      ...(isTaster ? { usedFreeTaster: true } : {})
     });
+    if (isTaster) {
+      await setDoc(doc(db, "meta", "freeTaster"), { seatsTaken: increment(1) }, { merge: true });
+    }
     await reloadUser();
 
     if (isAdmin) {
       toast("Appointment confirmed — admin free access.", "success");
+      await render();
+      return;
+    }
+    if (isTaster) {
+      toast("Your free taster session is confirmed — Murti will email you to arrange a time.", "success");
       await render();
       return;
     }
@@ -232,20 +301,22 @@ async function handleBookingSubmit(e) {
   } catch (err) {
     toast("Something went wrong saving your request — please try again.", "error");
     btn.disabled = false;
-    btn.querySelector(".btn-label").textContent = isAdmin ? "Confirm Appointment — Admin (Free)" : `Request Appointment — then Pay £${PRICING.expertSession.amount}`;
+    btn.querySelector(".btn-label").textContent = submitLabel();
   }
 }
 
 function renderBookingStatus(booking) {
   const status = STATUS_LABEL[booking.status] || { text: booking.status, cls: "badge-lock" };
   const canJoin = booking.status === "paid" || booking.status === "confirmed";
+  const isTaster = booking.type === "taster";
+  const areaObj = isTaster ? LIFE_AREAS.find(a => a.slug === booking.area) : null;
 
   let actionHtml = "";
   if (booking.status === "pending_payment") {
     actionHtml = `<button class="btn btn-gold btn-block" id="payNowBtn" type="button">Complete Payment — £${PRICING.expertSession.amount}</button>`;
   } else if (canJoin) {
     actionHtml = `
-      <a href="${CALENDLY_URL}" target="_blank" rel="noopener" class="btn btn-outline btn-block" style="margin-bottom:12px;">Adjust My Time Slot</a>
+      <a href="${CALENDLY_URL}" target="_blank" rel="noopener" class="btn btn-outline btn-block" style="margin-bottom:12px;">${isTaster ? "Pick a Time" : "Adjust My Time Slot"}</a>
       <button class="btn btn-primary btn-block" id="joinExpertBtn" type="button">Join Your Session</button>
       <div id="expertZoomWrap" style="margin-top:18px;"></div>
     `;
@@ -253,9 +324,12 @@ function renderBookingStatus(booking) {
 
   $("expertSessionBody").innerHTML = `
     <span class="badge ${status.cls}" style="margin-bottom:14px;">${escapeHtml(status.text)}</span>
+    ${isTaster ? `<span class="badge badge-warn" style="margin-bottom:14px;margin-left:8px;">Free Taster · 30 min</span>` : ""}
     <div class="card" style="padding:16px;margin-bottom:16px;background:var(--cream-dark);border:0;">
       <p style="margin:0 0 6px;font-size:.88rem;"><strong>${escapeHtml(booking.name)}</strong> · ${escapeHtml(booking.phone)}</p>
-      <p style="margin:0 0 6px;font-size:.88rem;">Requested: ${escapeHtml(formatDate(booking.preferredDate))} at ${escapeHtml(timeLabel(booking.preferredTime))}</p>
+      ${isTaster
+        ? `<p style="margin:0 0 6px;font-size:.88rem;">Focus area: ${areaObj ? `<i class="bi ${areaObj.icon}"></i> ${escapeHtml(areaObj.title)}` : "—"}</p>`
+        : `<p style="margin:0 0 6px;font-size:.88rem;">Requested: ${escapeHtml(formatDate(booking.preferredDate))} at ${escapeHtml(timeLabel(booking.preferredTime))}</p>`}
       <p style="margin:0;font-size:.85rem;color:var(--ink-soft);">"${escapeHtml(booking.message)}"</p>
     </div>
     ${actionHtml}

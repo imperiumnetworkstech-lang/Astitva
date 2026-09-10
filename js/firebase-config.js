@@ -82,7 +82,9 @@ export const ZOOM_JOIN_URL = "https://zoom.us/wc/join/YOUR_MEETING_ID"; // Zoom 
 export const CALENDLY_URL = "https://calendly.com/YOUR-HANDLE/1-1-session";
 
 export const PRICING = {
+  journey: { amount: 47, label: "7-Day Journey", duration: 7 },
   founding: { amount: 47, seatsTotal: 50, label: "Founding Cohort" },
   standard: { amount: 147, label: "Standard" },
-  expertSession: { amount: 75, label: "1:1 Session with Murti" }
+  expertSession: { amount: 247, label: "1:1 Session with Murti", duration: 60 },
+  freeTaster: { seatsTotal: 10, duration: 30, label: "Free 1:1 Taster Session" }
 };

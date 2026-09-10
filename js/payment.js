@@ -76,7 +76,7 @@ function showTestModePrompt({ amount, currency, label, description, onSuccess, o
   }
   overlay.innerHTML = `
     <div class="modal" style="max-width:440px;">
-      <button class="modal-close" id="__testPayClose" type="button">✕</button>
+      <button class="modal-close" id="__testPayClose" type="button"><i class="bi bi-x-lg"></i></button>
       <span class="badge badge-warn" style="margin-bottom:14px;">Test Mode</span>
       <h3>${label || "Checkout"}</h3>
       <p style="color:var(--ink-soft);font-size:.92rem;">

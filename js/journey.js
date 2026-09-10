@@ -1,8 +1,9 @@
 // ===================== Journey runner: overview -> assessment -> 7-day session -> completion =====================
-import { db, doc, getDoc, updateDoc, serverTimestamp, isAdminEmail } from "./firebase-config.js";
+import { db, doc, getDoc, updateDoc, serverTimestamp, isAdminEmail, PRICING } from "./firebase-config.js";
 import { watchAuth, ensureUserDoc } from "./auth.js";
 import { toast } from "./main.js";
 import { getJourney, getArea, AREA_ASSESSMENTS, RECOMMENDATIONS, NOTICE_OPTIONS } from "./journeys-data.js";
+import { openCheckout } from "./payment.js";
 
 const $ = (id) => document.getElementById(id);
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -45,7 +46,7 @@ watchAuth(async (user) => {
   if (!user) {
     $("journeyContainer").innerHTML = `
       <div class="gate-card">
-        <span style="font-size:2rem;">${area.icon}</span>
+        <i class="bi ${area.icon}" style="font-size:2rem;color:${area.color};"></i>
         <h2>${escapeHtml(journey.title)}</h2>
         <p>Log in (it's free) to begin this journey.</p>
         <a href="login.html#signup" class="btn btn-primary">Start Free</a>
@@ -79,16 +80,21 @@ function getState() {
 
 function render() {
   const state = getState();
-  if (!state || !state.started) renderOverview();
+  if (!state || !state.started) {
+    // Already paid (e.g. refreshed mid-assessment before Day 1 unlocked) — don't ask to pay twice.
+    if (state && state.paid && !isAdmin) renderAssessment("pre");
+    else renderOverview();
+  }
   else if (!state.completed) renderInProgress(state);
   else renderCompletion(state);
 }
 
 // ---------------- Overview ----------------
 function renderOverview() {
+  const price = PRICING.journey.amount;
   $("journeyContainer").innerHTML = `
     <div class="center" style="margin-bottom:10px;">
-      <span class="eyebrow" style="justify-content:center;">${area.icon} ${escapeHtml(area.title)}</span>
+      <span class="eyebrow" style="justify-content:center;"><i class="bi ${area.icon} icon-inline"></i>${escapeHtml(area.title)}</span>
       <h1>${escapeHtml(journey.title)}</h1>
       <p class="lede center">${escapeHtml(journey.outcome)}</p>
     </div>
@@ -96,12 +102,30 @@ function renderOverview() {
       <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:18px;">
         <div><div class="d-num" style="font-family:'Manrope',sans-serif;font-weight:800;font-size:1.4rem;">7</div><div class="form-hint">Days</div></div>
         <div><div class="d-num" style="font-family:'Manrope',sans-serif;font-weight:800;font-size:1.4rem;">10–15</div><div class="form-hint">Minutes a day</div></div>
-        <div><div class="d-num" style="font-family:'Manrope',sans-serif;font-weight:800;font-size:1.4rem;">Free</div><div class="form-hint">No card needed</div></div>
+        <div><div class="d-num" style="font-family:'Manrope',sans-serif;font-weight:800;font-size:1.4rem;">${isAdmin ? "Free" : "£" + price}</div><div class="form-hint">${isAdmin ? "Admin access" : "One payment"}</div></div>
       </div>
       <p>Each day: one idea, a couple of honest questions, one simple practice, and one small action — never more than that.</p>
-      <button class="btn btn-primary btn-block" id="beginBtn" type="button">Begin This Journey</button>
+      <button class="btn btn-primary btn-block" id="beginBtn" type="button">
+        <span class="btn-label">${isAdmin ? "Begin This Journey" : `Begin This Journey — £${price}`}</span>
+      </button>
+      ${isAdmin ? "" : `<p class="form-hint" style="text-align:center;margin-top:10px;">One-time payment. No subscription.</p>`}
     </div>`;
-  $("beginBtn").addEventListener("click", () => renderAssessment("pre"));
+  $("beginBtn").addEventListener("click", () => {
+    if (isAdmin) { renderAssessment("pre"); return; }
+    const btn = $("beginBtn");
+    openCheckout({
+      amount: price,
+      label: journey.title,
+      description: `ASTITVA — ${journey.title} (7-Day Journey)`,
+      email: currentUser.email,
+      name: currentUser.displayName,
+      onSuccess: async (paymentId, meta) => {
+        await saveJourneyField({ paid: true, paymentId, paymentTestMode: !!meta.test, purchasedAt: new Date().toISOString() });
+        toast(meta.test ? "Test payment recorded — let's begin." : "Payment received — let's begin.", "success");
+        renderAssessment("pre");
+      }
+    });
+  });
 }
 
 // ---------------- Assessment (pre and post share the same question set) ----------------
@@ -198,13 +222,13 @@ function renderInProgress(state) {
       <div class="${cls}" data-day="${d.day}" data-unlocked="${unlocked}" style="min-height:auto;padding:12px;">
         <div class="d-num" style="font-size:1rem;">Day ${d.day}</div>
         <div class="d-title" style="font-size:.7rem;">${unlocked ? (done ? "Done" : "Open") : unlockLabel}</div>
-        <div class="d-status" style="font-size:.9rem;top:8px;right:8px;">${done ? "✅" : (unlocked ? "" : "🔒")}</div>
+        <div class="d-status" style="font-size:.9rem;top:8px;right:8px;">${done ? '<i class="bi bi-check-circle-fill" style="color:var(--success);"></i>' : (unlocked ? "" : '<i class="bi bi-lock-fill" style="color:var(--lock);"></i>')}</div>
       </div>`;
   }).join("");
 
   $("journeyContainer").innerHTML = `
     <div style="margin-bottom:18px;">
-      <span class="eyebrow">${area.icon} ${escapeHtml(area.title)} · Day ${activeDay} of 7</span>
+      <span class="eyebrow"><i class="bi ${area.icon} icon-inline"></i>${escapeHtml(area.title)} · Day ${activeDay} of 7</span>
       <h1 style="font-size:1.8rem;">${escapeHtml(journey.title)}</h1>
       <p class="form-hint">${completedCount} of 7 days complete</p>
     </div>

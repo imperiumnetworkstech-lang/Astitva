@@ -74,6 +74,20 @@ Anyone whose email is in `ADMIN_EMAILS` (in `js/firebase-config.js`, currently
 
 Add more admin emails to that array (and to the matching list in `firestore.rules`) as needed.
 
+## 5b. Pricing model
+
+All prices live in `PRICING` in `js/firebase-config.js`:
+- Each 7-day journey: **£47** (`PRICING.journey`), paid before the pre-assessment unlocks.
+- 21-Day Alignment Journey: **£47 founding / £147 standard** (unchanged from the original pilot).
+- 1:1 with Murti: **£247 / 60 minutes** (`PRICING.expertSession`).
+- **Free 30-minute taster** for the first 10 people (`PRICING.freeTaster`) — one per account,
+  tracked via `meta/freeTaster.seatsTaken` and a `usedFreeTaster` flag on the user doc. Claimed
+  through the same booking flow as the paid session on `expert.html`, just with no payment step.
+
+The homepage deliberately shows no pricing table — price only appears once someone reaches an
+actual purchase point (a journey's overview screen, the 21-Day CTA button, or the expert booking
+form), per the "build curiosity, not a storefront" direction.
+
 ## 6. Profile photos
 
 `profile.html` lets a member upload a photo and edit their name/phone/city/about.
@@ -139,6 +153,16 @@ domain). Without this, signup/login will fail on the live site even though it wo
 
 Any other static host works too (Firebase Hosting, Netlify, GitHub Pages) — the same
 "no build step, just serve the folder" logic applies everywhere.
+
+## 9b. Icons
+
+All icons site-wide are [Bootstrap Icons](https://icons.getbootstrap.com/) (loaded via the
+jsDelivr CDN, pinned to `1.11.3`, in every page's `<head>`), not emoji — used as `<i class="bi
+bi-icon-name"></i>`. Life-area and pillar icons are stored as icon class names (e.g.
+`bi-heart-fill`) in `js/journeys-data.js` and `js/life-assessment-data.js` rather than literal
+glyphs, so changing one icon site-wide is a one-line edit. The favicon (an Om emoji as a data-URI
+SVG) and the local-`file://` warning banner are the only intentional exceptions — the banner is
+dev-only and never seen in a real deployment.
 
 ## 10. Compliance notes carried over from the pilot plan
 

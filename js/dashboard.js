@@ -72,6 +72,8 @@ function derived() {
       const bt = toDate(journeysState[b.slug].startedAt);
       return (bt ? bt.getTime() : 0) - (at ? at.getTime() : 0);
     });
+  // Paid but hasn't finished the starting-point assessment yet (so `started` is still false)
+  const paidNotStarted = JOURNEYS.filter(j => journeysState[j.slug] && journeysState[j.slug].paid && !journeysState[j.slug].started);
 
   const effectiveEnrolled = isAdmin || !!userData.enrolled;
   const challengeStart = toDate(userData.challengeStart) || (isAdmin ? new Date() : null);
@@ -81,7 +83,7 @@ function derived() {
   const challengeDone = effectiveEnrolled && (isAdmin ? challengeCompletedCount >= 21 : !!(challengeProgress[21] && challengeProgress[21].completed));
 
   return {
-    journeysState, started, completed, inProgress,
+    journeysState, started, completed, inProgress, paidNotStarted,
     effectiveEnrolled, challengeStart, challengeCurrentDay, challengeProgress, challengeCompletedCount, challengeDone
   };
 }
@@ -126,7 +128,27 @@ function renderHeader(d) {
 // ===================== Continue your journey =====================
 function renderContinue(d) {
   const box = $("continueArea");
-  if (!d.inProgress.length) { box.innerHTML = ""; return; }
+  if (!d.inProgress.length) {
+    if (d.paidNotStarted.length) {
+      const pj = d.paidNotStarted[0];
+      const pArea = getArea(pj.area);
+      box.innerHTML = `
+        <div class="stage-block">
+          <div class="stage-title"><h2 style="margin:0;font-size:1.4rem;">Continue Your Journey</h2></div>
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;border-left:4px solid ${pArea.color};">
+            <div>
+              <span class="eyebrow"><i class="bi ${pArea.icon} icon-inline"></i>${escapeHtml(pArea.title)} · Paid</span>
+              <h3 style="margin:0 0 4px;">${escapeHtml(pj.title)}</h3>
+              <p style="margin:0;font-size:.88rem;">Finish your starting-point check-in to unlock Day 1.</p>
+            </div>
+            <a href="journey.html#${pj.slug}" class="btn btn-primary">Continue</a>
+          </div>
+        </div>`;
+    } else {
+      box.innerHTML = "";
+    }
+    return;
+  }
   const j = d.inProgress[0];
   const state = d.journeysState[j.slug];
   const area = getArea(j.area);
@@ -139,7 +161,7 @@ function renderContinue(d) {
       <div class="stage-title"><h2 style="margin:0;font-size:1.4rem;">Continue Your Journey</h2></div>
       <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;border-left:4px solid ${area.color};">
         <div>
-          <span class="eyebrow">${area.icon} ${escapeHtml(area.title)} · Day ${Math.min(currentDay, 7)} of 7</span>
+          <span class="eyebrow"><i class="bi ${area.icon} icon-inline"></i>${escapeHtml(area.title)} · Day ${Math.min(currentDay, 7)} of 7</span>
           <h3 style="margin:0 0 4px;">${escapeHtml(j.title)}</h3>
           <p style="margin:0;font-size:.88rem;">${doneCount} of 7 days complete</p>
         </div>
@@ -157,13 +179,15 @@ function renderJourneysGrid(d) {
     const area = getArea(j.area);
     const started = state && state.started;
     const completed = state && state.completed;
+    const paid = state && state.paid;
     const doneCount = started ? Object.values(state.days || {}).filter(x => x.completed).length : 0;
-    let badge = `<span class="badge badge-lock">Not started</span>`;
+    let badge = isAdmin ? `<span class="badge badge-lock">Free (admin)</span>` : `<span class="badge badge-lock">£${PRICING.journey.amount}</span>`;
     if (completed) badge = `<span class="badge badge-success">Completed</span>`;
     else if (started) badge = `<span class="badge badge-warn">${doneCount}/7 days</span>`;
+    else if (paid) badge = `<span class="badge badge-warn">Continue starting point</span>`;
     html += `
       <a href="journey.html#${j.slug}" class="card" style="display:block;border-top:3px solid ${area.color};">
-        <span style="font-size:1.4rem;">${area.icon}</span>
+        <i class="bi ${area.icon}" style="font-size:1.4rem;color:${area.color};"></i>
         <h3 style="font-size:1rem;margin:8px 0 6px;">${escapeHtml(j.title)}</h3>
         ${badge}
       </a>`;
@@ -183,7 +207,7 @@ function renderCompleted(d) {
         ${d.completed.map(j => {
           const area = getArea(j.area);
           return `<a href="journey.html#${j.slug}" class="card" style="display:block;">
-            <span style="font-size:1.4rem;">${area.icon}</span>
+            <i class="bi ${area.icon}" style="font-size:1.4rem;color:${area.color};"></i>
             <h3 style="font-size:1rem;margin:8px 0 6px;">${escapeHtml(j.title)}</h3>
             <span class="badge badge-success">Completed</span>
           </a>`;
@@ -194,7 +218,7 @@ function renderCompleted(d) {
 
 // ===================== 21-Day Alignment Journey (paid) =====================
 function dayCardHtml(dayObj, unlocked, completed, isToday, unlockDateLabel) {
-  const statusIcon = completed ? "✅" : (unlocked ? "" : "🔒");
+  const statusIcon = completed ? '<i class="bi bi-check-circle-fill" style="color:var(--success);"></i>' : (unlocked ? "" : '<i class="bi bi-lock-fill" style="color:var(--lock);"></i>');
   const cls = ["day-card"];
   if (!unlocked) cls.push("locked");
   if (completed) cls.push("completed");
@@ -217,7 +241,7 @@ function renderChallengeArea(d) {
     wrap.innerHTML = `
       <div class="divider" style="margin:50px 0;"></div>
       <div class="gate-card">
-        <h2 style="font-size:1.5rem;">🔒 The 21-Day Alignment Journey</h2>
+        <h2 style="font-size:1.5rem;"><i class="bi bi-lock-fill icon-inline"></i>The 21-Day Alignment Journey</h2>
         <p>The flagship ASTITVA experience — all four life areas brought together. Four stages — Calm, Truth, Choice, Practice — one real day at a time.</p>
         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px;">
           <button class="btn btn-primary" id="gateEnrollBtn" type="button">Unlock the 21-Day Alignment Journey</button>

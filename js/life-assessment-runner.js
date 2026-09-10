@@ -39,6 +39,7 @@ function renderIntro() {
     <div class="grid grid-2" style="margin-bottom:30px;">
       ${PILLARS.map(p => `
         <div class="card">
+          <div class="icon"><i class="bi ${p.icon}"></i></div>
           <span class="eyebrow">${p.number}</span>
           <h3 style="font-size:1.1rem;">${escapeHtml(p.title)}</h3>
           <p style="font-size:.88rem;">${escapeHtml(p.subtitle)}</p>
@@ -137,7 +138,7 @@ async function renderResults() {
       ${pillarScores.map(p => `
         <div style="margin-bottom:16px;">
           <div style="display:flex;justify-content:space-between;font-size:.88rem;margin-bottom:6px;">
-            <strong>${p.icon || ""} ${escapeHtml(p.title)}</strong>
+            <strong>${p.icon ? `<i class="bi ${p.icon} icon-inline"></i>` : ""}${escapeHtml(p.title)}</strong>
             <span style="color:var(--ink-faint);">${p.pct}% · ${p.band.label}</span>
           </div>
           <div class="seats-bar"><div class="seats-bar-fill" style="width:${p.pct}%;"></div></div>

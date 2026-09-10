@@ -2,6 +2,7 @@
 import { db, doc, getDoc, updateDoc, serverTimestamp, collection, getDocs, query, orderBy, isAdminEmail, PRICING } from "./firebase-config.js";
 import { watchAuth } from "./auth.js";
 import { toast } from "./main.js";
+import { LIFE_AREAS } from "./journeys-data.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -18,6 +19,15 @@ function escapeHtml(str) {
 
 const BOOKING_STATUSES = ["pending_payment", "paid", "confirmed", "completed", "cancelled"];
 const TIME_LABELS = { "09:00": "9:00 AM", "10:00": "10:00 AM", "11:00": "11:00 AM", "12:00": "12:00 PM", "14:00": "2:00 PM", "15:00": "3:00 PM", "16:00": "4:00 PM", "17:00": "5:00 PM", "18:00": "6:00 PM" };
+function areaLabel(slug) {
+  const a = LIFE_AREAS.find(x => x.slug === slug);
+  return a ? `<i class="bi ${a.icon}"></i> ${a.title}` : "—";
+}
+// Plain-text version (no HTML) for use inside mailto: bodies.
+function areaLabelPlain(slug) {
+  const a = LIFE_AREAS.find(x => x.slug === slug);
+  return a ? a.title : "—";
+}
 function formatSlotDate(str) {
   if (!str) return "—";
   const d = new Date(str + "T00:00:00");
@@ -36,9 +46,10 @@ watchAuth(async (user) => {
 });
 
 async function loadAdmin() {
-  const [usersSnap, seatsSnap, bookingsSnap] = await Promise.all([
+  const [usersSnap, seatsSnap, tasterSnap, bookingsSnap] = await Promise.all([
     getDocs(query(collection(db, "users"), orderBy("createdAt", "desc"))).catch(() => getDocs(collection(db, "users"))),
     getDoc(doc(db, "meta", "foundingCohort")),
+    getDoc(doc(db, "meta", "freeTaster")),
     getDocs(query(collection(db, "bookings"), orderBy("createdAt", "desc"))).catch(() => getDocs(collection(db, "bookings")))
   ]);
 
@@ -50,33 +61,34 @@ async function loadAdmin() {
   renderBookings(bookings);
 
   const seatsTaken = seatsSnap.exists() ? (seatsSnap.data().seatsTaken || 0) : 0;
+  const tasterTaken = tasterSnap.exists() ? (tasterSnap.data().seatsTaken || 0) : 0;
   const enrolledCount = users.filter(u => u.enrolled).length;
-  const day7Count = users.filter(u => u.freeProgress && u.freeProgress["7"] && u.freeProgress["7"].completed).length;
+  const journeysPurchased = users.reduce((sum, u) => sum + Object.values(u.journeys || {}).filter(j => j.paid).length, 0);
   const day21Count = users.filter(u => u.challengeProgress && u.challengeProgress["21"] && u.challengeProgress["21"].completed).length;
 
   $("adminStats").innerHTML = `
     <div class="stat-pill"><div class="n">${users.length}</div><div class="l">Total Members</div></div>
+    <div class="stat-pill"><div class="n">${journeysPurchased}</div><div class="l">Journeys Purchased</div></div>
     <div class="stat-pill"><div class="n">${seatsTaken}/${PRICING.founding.seatsTotal}</div><div class="l">Founding Seats</div></div>
+    <div class="stat-pill"><div class="n">${tasterTaken}/${PRICING.freeTaster.seatsTotal}</div><div class="l">Free Tasters Claimed</div></div>
     <div class="stat-pill"><div class="n">${enrolledCount}</div><div class="l">Enrolled (21-Day)</div></div>
-    <div class="stat-pill"><div class="n">${day7Count}</div><div class="l">Completed Day 7</div></div>
     <div class="stat-pill"><div class="n">${day21Count}</div><div class="l">Completed Day 21</div></div>
   `;
 
   $("usersTableBody").innerHTML = users.map(u => {
-    const freeCompleted = u.freeProgress ? Object.values(u.freeProgress).filter(p => p.completed).length : 0;
+    const journeysList = Object.values(u.journeys || {});
+    const journeysPaidCount = journeysList.filter(j => j.paid).length;
+    const journeysCompletedCount = journeysList.filter(j => j.completed).length;
     const challengeCompleted = u.challengeProgress ? Object.values(u.challengeProgress).filter(p => p.completed).length : 0;
     const joined = toDate(u.createdAt);
-    const satBadge = u.satisfactionResult
-      ? `<span class="badge ${u.satisfactionResult === "satisfied" ? "badge-success" : "badge-warn"}">${escapeHtml(u.satisfactionResult)}</span>`
-      : `<span class="badge badge-lock">—</span>`;
     const admin = isAdminEmail(u.email);
     return `
       <tr>
         <td>${escapeHtml(u.displayName || "—")}</td>
         <td>${escapeHtml(u.email || "—")}</td>
         <td>${admin ? `<span class="badge badge-warn">Admin</span>` : `<span class="badge badge-lock">Member</span>`}</td>
-        <td>${freeCompleted} / 7</td>
-        <td>${satBadge}</td>
+        <td>${journeysPaidCount ? `<span class="badge badge-success">${journeysPaidCount} purchased</span>` : `<span class="badge badge-lock">none</span>`}</td>
+        <td>${journeysCompletedCount || "—"}</td>
         <td>${u.enrolled ? `<span class="badge badge-success">${escapeHtml(u.enrolledPlan || "yes")}</span>` : `<span class="badge badge-lock">no</span>`}</td>
         <td>${u.enrolled ? `${challengeCompleted} / 21` : "—"}</td>
         <td>${joined ? joined.toLocaleDateString("en-GB") : "—"}</td>
@@ -91,7 +103,7 @@ async function loadAdmin() {
   $("testimonialsGrid").innerHTML = testimonials.length
     ? testimonials.map(t => `
       <div class="testimonial">
-        <div class="stars">★★★★★</div>
+        <div class="stars">${'<i class="bi bi-star-fill"></i>'.repeat(5)}</div>
         <p>"${escapeHtml(t.text)}"</p>
         <div class="who">
           <div class="avatar">${escapeHtml((t.displayName || t.email || "?")[0].toUpperCase())}</div>
@@ -114,13 +126,16 @@ function renderBookings(bookings) {
     return `
       <tr data-booking-id="${b.id}" data-uid="${escapeHtml(b.uid || "")}">
         <td>
+          ${b.type === "taster" ? `<span class="badge badge-warn" style="margin-bottom:4px;">Free Taster</span><br>` : ""}
           ${escapeHtml(b.name)}<br>
           <span style="color:var(--ink-faint);font-size:.78rem;">${escapeHtml(b.email)}</span><br>
-          <button class="btn btn-sm btn-outline bk-email-btn" type="button" style="margin-top:8px;">✉️ Send Email${emailSent ? " Again" : ""}</button>
+          <button class="btn btn-sm btn-outline bk-email-btn" type="button" style="margin-top:8px;"><i class="bi bi-envelope-fill icon-inline"></i>Send Email${emailSent ? " Again" : ""}</button>
           ${emailSent ? `<div class="form-hint" style="margin-top:4px;">Sent</div>` : ""}
         </td>
         <td>${escapeHtml(b.phone)}</td>
-        <td>${formatSlotDate(b.preferredDate)}<br><span style="color:var(--ink-faint);font-size:.78rem;">${escapeHtml(TIME_LABELS[b.preferredTime] || b.preferredTime)}</span></td>
+        <td>${b.type === "taster"
+          ? `<span class="badge badge-lock">${areaLabel(b.area)}</span>`
+          : `${formatSlotDate(b.preferredDate)}<br><span style="color:var(--ink-faint);font-size:.78rem;">${escapeHtml(TIME_LABELS[b.preferredTime] || b.preferredTime)}</span>`}</td>
         <td style="max-width:220px;white-space:normal;">${escapeHtml(b.message)}</td>
         <td>${b.paid ? `<span class="badge badge-success">Paid</span>` : `<span class="badge badge-lock">Unpaid</span>`}</td>
         <td>
@@ -197,11 +212,28 @@ function renderBookings(bookings) {
 }
 
 function buildConfirmationMailto(booking) {
+  const isTaster = booking.type === "taster";
   const dateLabel = formatSlotDate(booking.preferredDate);
   const timeLabel = TIME_LABELS[booking.preferredTime] || booking.preferredTime;
-  const subject = `Your ASTITVA 1:1 session — confirmed for ${dateLabel}`;
-  const body =
-`Hi ${booking.name},
+  const subject = isTaster
+    ? `Your free ASTITVA taster session — let's find a time`
+    : `Your ASTITVA 1:1 session — confirmed for ${dateLabel}`;
+  const body = isTaster
+    ? `Hi ${booking.name},
+
+Your free 30-minute taster session with Murti is confirmed — congratulations on being one of our first ${PRICING.freeTaster.seatsTotal} founding members!
+
+Focus area: ${areaLabelPlain(booking.area)}
+
+Reply to this email with a couple of times that work for you over the next week, and we'll lock it in.
+
+On the day, just log back into your ASTITVA account and open "Talk to an Expert" — click "Join Your Session" there and it opens right on the site, no extra app needed.
+
+Looking forward to it.
+
+Warmly,
+The ASTITVA Team`
+    : `Hi ${booking.name},
 
 Your 1:1 session with Murti is confirmed:
 

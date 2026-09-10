@@ -4,7 +4,7 @@
 
 export const PILLARS = [
   {
-    slug: "identity", number: "01", title: "Identity", subtitle: "Self-Mastery — Who am I?",
+    slug: "identity", number: "01", title: "Identity", icon: "bi-person-circle", subtitle: "Self-Mastery — Who am I?",
     areas: "Identity · Self-Worth · Beliefs · Authenticity",
     outcome: "I know who I am.",
     lifeArea: "self",
@@ -22,7 +22,7 @@ export const PILLARS = [
     ]
   },
   {
-    slug: "mind", number: "02", title: "The Mind", subtitle: "Mind Mastery — Why do I think and feel the way I do?",
+    slug: "mind", number: "02", title: "The Mind", icon: "bi-lightbulb-fill", subtitle: "Mind Mastery — Why do I think and feel the way I do?",
     areas: "Thoughts · Emotions · Habits · Awareness",
     outcome: "I understand my mind instead of being controlled by it.",
     lifeArea: "self",
@@ -40,7 +40,7 @@ export const PILLARS = [
     ]
   },
   {
-    slug: "relationships", number: "03", title: "Relationships", subtitle: "Relationship Mastery — How do I build meaningful relationships?",
+    slug: "relationships", number: "03", title: "Relationships", icon: "bi-heart-fill", subtitle: "Relationship Mastery — How do I build meaningful relationships?",
     areas: "Love · Communication · Forgiveness · Boundaries",
     outcome: "I create relationships that help people grow.",
     lifeArea: "relationships",
@@ -58,7 +58,7 @@ export const PILLARS = [
     ]
   },
   {
-    slug: "purpose", number: "04", title: "Purpose", subtitle: "Purpose Mastery — Why am I here?",
+    slug: "purpose", number: "04", title: "Purpose", icon: "bi-compass-fill", subtitle: "Purpose Mastery — Why am I here?",
     areas: "Work · Money · Meaning · Contribution",
     outcome: "I live for something bigger than myself.",
     lifeArea: "purpose",
@@ -76,7 +76,7 @@ export const PILLARS = [
     ]
   },
   {
-    slug: "living", number: "05", title: "Living", subtitle: "Life Mastery — How do I live well?",
+    slug: "living", number: "05", title: "Living", icon: "bi-sun-fill", subtitle: "Life Mastery — How do I live well?",
     areas: "Peace · Presence · Gratitude · Growth · Legacy",
     outcome: "I live consciously, peacefully, and meaningfully.",
     lifeArea: "life",
