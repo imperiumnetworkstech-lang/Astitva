@@ -121,3 +121,18 @@ backToTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "s
 window.addEventListener("scroll", () => {
   backToTop.classList.toggle("show", window.scrollY > 700);
 }, { passive: true });
+
+// ---------------- Cookie notice (UK PECR) ----------------
+// Only strictly-necessary storage is used today; this is a transparency notice.
+try {
+  if (!localStorage.getItem("astitva_cookie_ok")) {
+    const bar = document.createElement("div");
+    bar.className = "cookie-bar";
+    bar.innerHTML = '<span><strong>ASTITVA</strong> uses only the cookies needed to keep you signed in. <a href="privacy.html">Read more</a></span><button type="button">I agree</button>';
+    bar.querySelector("button").addEventListener("click", () => {
+      localStorage.setItem("astitva_cookie_ok", "1");
+      bar.remove();
+    });
+    document.body.appendChild(bar);
+  }
+} catch (e) { /* storage unavailable — skip the banner */ }

@@ -100,9 +100,9 @@ function renderOverview() {
     </div>
     <div class="card" style="margin-top:26px;">
       <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:18px;">
-        <div><div class="d-num" style="font-family:'Manrope',sans-serif;font-weight:800;font-size:1.4rem;">7</div><div class="form-hint">Days</div></div>
-        <div><div class="d-num" style="font-family:'Manrope',sans-serif;font-weight:800;font-size:1.4rem;">10–15</div><div class="form-hint">Minutes a day</div></div>
-        <div><div class="d-num" style="font-family:'Manrope',sans-serif;font-weight:800;font-size:1.4rem;">${isAdmin ? "Free" : "£" + price}</div><div class="form-hint">${isAdmin ? "Admin access" : "One payment"}</div></div>
+        <div><div class="d-num" style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.4rem;">7</div><div class="form-hint">Days</div></div>
+        <div><div class="d-num" style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.4rem;">10–15</div><div class="form-hint">Minutes a day</div></div>
+        <div><div class="d-num" style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.4rem;">${isAdmin ? "Free" : "£" + price}</div><div class="form-hint">${isAdmin ? "Admin access" : "One payment"}</div></div>
       </div>
       <p>Each day: one idea, a couple of honest questions, one simple practice, and one small action — never more than that.</p>
       <button class="btn btn-primary btn-block" id="beginBtn" type="button">
@@ -380,10 +380,10 @@ function renderCompletion(state) {
     <div class="card" style="margin-bottom:20px;">
       <h4 style="text-transform:uppercase;letter-spacing:.08em;font-size:.78rem;color:var(--terracotta-dark);">What You Did</h4>
       <div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:10px;">
-        <div><div style="font-family:'Manrope',sans-serif;font-weight:800;font-size:1.4rem;">${completedCount}/7</div><div class="form-hint">Days completed</div></div>
-        <div><div style="font-family:'Manrope',sans-serif;font-weight:800;font-size:1.4rem;">${completedCount}</div><div class="form-hint">Practices completed</div></div>
-        <div><div style="font-family:'Manrope',sans-serif;font-weight:800;font-size:1.4rem;">${completedCount}</div><div class="form-hint">Actions taken</div></div>
-        <div><div style="font-family:'Manrope',sans-serif;font-weight:800;font-size:1.4rem;">${reflectionSnippets.length}</div><div class="form-hint">Reflections saved</div></div>
+        <div><div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.4rem;">${completedCount}/7</div><div class="form-hint">Days completed</div></div>
+        <div><div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.4rem;">${completedCount}</div><div class="form-hint">Practices completed</div></div>
+        <div><div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.4rem;">${completedCount}</div><div class="form-hint">Actions taken</div></div>
+        <div><div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.4rem;">${reflectionSnippets.length}</div><div class="form-hint">Reflections saved</div></div>
       </div>
     </div>
 

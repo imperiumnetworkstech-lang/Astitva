@@ -130,7 +130,7 @@ async function renderResults() {
 
     <div class="card center" style="padding:36px;margin-bottom:24px;">
       <div class="form-hint">Your Overall Conscious Living Score</div>
-      <div style="font-family:'Manrope',sans-serif;font-weight:800;font-size:3rem;color:var(--terracotta);">${overall}%</div>
+      <div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:3rem;color:var(--terracotta);">${overall}%</div>
     </div>
 
     <div class="card" style="margin-bottom:24px;">
