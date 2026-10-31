@@ -5,22 +5,22 @@
 
 export const LIFE_AREAS = [
   {
-    slug: "self", title: "Self", icon: "bi-person-circle", color: "#17C3F0",
+    slug: "self", title: "Self", icon: "bi-person-circle", color: "#0F6B6F",
     tagline: "Understanding yourself, thoughts, emotions, confidence and identity.",
     chips: ["Understand yourself deeply", "Build real confidence", "Overthink less", "Feel emotionally stronger"]
   },
   {
-    slug: "relationships", title: "Relationships", icon: "bi-heart-fill", color: "#F0527C",
+    slug: "relationships", title: "Relationships", icon: "bi-heart-fill", color: "#B9506A",
     tagline: "Communication, boundaries, trust, connection and relationships.",
     chips: ["Communicate with confidence", "Healthier boundaries", "Strengthen trust", "Deeper connections"]
   },
   {
-    slug: "purpose", title: "Purpose", icon: "bi-compass-fill", color: "#6D42EF",
+    slug: "purpose", title: "Purpose", icon: "bi-compass-fill", color: "#B07F22",
     tagline: "Direction, decisions, work, meaning and contribution.",
     chips: ["Find clear direction", "Confident decisions", "Stop feeling stuck", "Build your future"]
   },
   {
-    slug: "life", title: "The Life You Live", icon: "bi-sun-fill", color: "#12B886",
+    slug: "life", title: "The Life You Live", icon: "bi-sun-fill", color: "#3E8A5C",
     tagline: "Habits, wellbeing, stress, presence, gratitude and everyday living.",
     chips: ["Calmer each day", "Healthier habits", "Manage stress well", "Enjoy life fully"]
   }

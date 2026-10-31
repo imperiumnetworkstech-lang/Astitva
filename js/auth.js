@@ -165,7 +165,7 @@ export function ensureConsent(user, userData) {
     overlay.className = "modal-overlay open consent-overlay";
     overlay.innerHTML = `
       <div class="modal consent-modal" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
-        <div class="consent-icon"><i class="bi bi-shield-lock-fill"></i></div>
+        <div class="consent-icon"><img src="asset/logo-mark.webp" alt=""></div>
         <h2 id="consentTitle">Before you begin</h2>
         <p>ASTITVA keeps only what's needed to run your courses:</p>
         <ul class="consent-list">

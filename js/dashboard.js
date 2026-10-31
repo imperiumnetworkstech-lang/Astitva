@@ -25,17 +25,17 @@ function hoursLeftLabel() {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 function ring(pct, inner) {
-  return `<div class="ring" style="--p:${pct}"><span>${inner}</span></div>`;
+  return `<div class="pring" style="--p:${pct}"><span>${inner}</span></div>`;
 }
 
 watchAuth(async (user) => {
   if (!user) { location.href = "login.html"; return; }
   currentUser = user;
-  const snap = await ensureUserDoc(user);
+  // Profile and free-access grant in parallel — each round trip is ~0.4s.
+  const [snap, grant] = await Promise.all([ensureUserDoc(user), loadGrant(user)]);
   await ensureConsent(user, snap.data());
-  access = accessFor(user, await loadGrant(user));
-  const fresh = await getDoc(doc(db, "users", user.uid));
-  userData = fresh.data() || {};
+  access = accessFor(user, grant);
+  userData = snap.data() || {};
   renderAll();
   $("pageLoader").style.display = "none";
   if (location.hash === "#journeys") $("journeys").scrollIntoView({ behavior: "smooth" });
@@ -162,13 +162,13 @@ function renderTiles(d) {
   if (!d.open21) {
     t2 = tile({
       cls: "locked", icon: "bi-stars", label: "Course 2 · 21-Day Alignment", title: "21-Day Alignment Journey",
-      meta: "Unlocks when you complete a 7-day journey", side: `<div class="ring locked"><span><i class="bi bi-lock-fill"></i></span></div>`,
+      meta: "Unlocks when you complete a 7-day journey", side: `<div class="pring locked"><span><i class="bi bi-lock-fill"></i></span></div>`,
       href: "challenge.html", cta: "Preview"
     });
   } else if (!d.enrolled) {
     t2 = tile({
       cls: "unlocked", icon: "bi-stars", label: "Course 2 · 21-Day Alignment", title: "Unlocked for you",
-      meta: access.freeChallenge ? "Gifted — no payment needed" : `Founding price £${PRICING.founding.amount}`, side: `<div class="ring"><span><i class="bi bi-unlock-fill"></i></span></div>`,
+      meta: access.freeChallenge ? "Gifted — no payment needed" : `Founding price £${PRICING.founding.amount}`, side: `<div class="pring"><span><i class="bi bi-unlock-fill"></i></span></div>`,
       href: "challenge.html", cta: "Join"
     });
   } else {

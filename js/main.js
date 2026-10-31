@@ -43,6 +43,36 @@ function avatarHtml(name, photoURL, sizeClass) {
 // Auth-driven nav slot: expects <div id="navAuthSlot"></div> in the header markup
 const slot = document.getElementById("navAuthSlot");
 
+// The same menu on every page, depending on whether you're signed in. A hint in
+// localStorage lets the signed-in menu show immediately on the next page load,
+// instead of flashing the public one while Firebase checks the session.
+const PAGE = location.pathname.split("/").pop() || "index.html";
+const PUBLIC_LINKS = [["index.html", "Home"], ["journeys.html", "Journeys"], ["life-assessment.html", "Life Assessment"], ["expert.html", "Talk to Murti"]];
+const MEMBER_LINKS = [["dashboard.html", "My Learning"], ["journeys.html", "Journeys"], ["challenge.html", "21 Days"], ["expert.html", "Talk to Murti"]];
+const ACTIVE_ALIAS = { "journey.html": "journeys.html" };
+function renderNavLinks(signedIn) {
+  if (!navLinks) return;
+  navLinks.querySelectorAll("li:not(.nav-mobile-auth)").forEach(li => li.remove());
+  const active = ACTIVE_ALIAS[PAGE] || PAGE;
+  const items = (signedIn ? MEMBER_LINKS : PUBLIC_LINKS).map(([href, label]) => {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = href;
+    a.textContent = label;
+    if (href === active) a.className = "active";
+    a.addEventListener("click", () => navLinks.classList.remove("open"));
+    li.appendChild(a);
+    return li;
+  });
+  navLinks.prepend(...items);
+}
+let signedInHint = false;
+try { signedInHint = localStorage.getItem("astitva_signed_in") === "1"; } catch (e) { /* no storage */ }
+renderNavLinks(signedInHint);
+function rememberSignedIn(on) {
+  try { on ? localStorage.setItem("astitva_signed_in", "1") : localStorage.removeItem("astitva_signed_in"); } catch (e) { /* no storage */ }
+}
+
 // On phones the auth slot is hidden (no room beside the logo) and these same
 // links are appended to the slide-down menu instead — see .nav-mobile-auth in CSS.
 function renderMobileAuthLinks(items) {
@@ -69,6 +99,8 @@ async function handleLogout() {
 
 async function renderNavAuth(user) {
   if (!slot) return;
+  rememberSignedIn(!!user);
+  renderNavLinks(!!user);
   if (!user) {
     slot.innerHTML = `
       <a href="login.html" class="btn btn-ghost btn-sm">Log in</a>
@@ -82,6 +114,13 @@ async function renderNavAuth(user) {
     return;
   }
   const admin = isAdminEmail(user.email);
+  // Homepage: members get a straight route back into their courses.
+  const heroCta = document.querySelector(".hero-cta");
+  if (heroCta) {
+    heroCta.innerHTML = `
+      <a href="dashboard.html" class="btn btn-primary">Continue learning <i class="bi bi-arrow-right"></i></a>
+      <a href="journeys.html" class="btn btn-outline">Explore journeys</a>`;
+  }
   let name = (user.displayName || user.email || "").split(" ")[0];
   let photoURL = null;
   try {
@@ -105,7 +144,6 @@ async function renderNavAuth(user) {
   const btn = document.getElementById("__logoutBtn");
   if (btn) btn.addEventListener("click", handleLogout);
   renderMobileAuthLinks([
-    { href: "dashboard.html", label: "My Learning" },
     ...(admin ? [{ href: "admin.html", label: "Admin" }] : []),
     { href: "profile.html", label: "My Profile" },
     { label: "Log out", logout: true }

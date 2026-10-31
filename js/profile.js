@@ -34,11 +34,11 @@ const isGoogle = () => (currentUser.providerData || []).some(p => p.providerId =
 watchAuth(async (user) => {
   if (!user) { location.href = "login.html"; return; }
   currentUser = user;
-  const snap = await ensureUserDoc(user);
+  // Profile and free-access grant in parallel — each round trip is ~0.4s.
+  const [snap, grant] = await Promise.all([ensureUserDoc(user), loadGrant(user)]);
   await ensureConsent(user, snap.data());
-  access = accessFor(user, await loadGrant(user));
-  const fresh = await getDoc(doc(db, "users", user.uid));
-  userData = fresh.data() || {};
+  access = accessFor(user, grant);
+  userData = snap.data() || {};
   render();
   $("pageLoader").style.display = "none";
   if (location.hash) document.querySelector(location.hash)?.scrollIntoView({ behavior: "smooth" });

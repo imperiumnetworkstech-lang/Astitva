@@ -50,10 +50,11 @@ watchAuth(async (user) => {
   }
 
   currentUser = user;
-  const snap = await ensureUserDoc(user);
+  // Profile and free-access grant in parallel — each round trip is ~0.4s.
+  const [snap, grant] = await Promise.all([ensureUserDoc(user), loadGrant(user)]);
   await ensureConsent(user, snap.data());
-  access = accessFor(user, await loadGrant(user));
-  await reloadUser();
+  access = accessFor(user, grant);
+  userData = snap.data() || {};
   render();
   $("pageLoader").style.display = "none";
 });

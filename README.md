@@ -174,6 +174,9 @@ journeys.html        4 life areas x 17 journeys (public)
 privacy.html / terms.html          Privacy Notice (UK GDPR + DPDP Act) and Terms
 admin.html + js/admin.js           Admin: free access, members, bookings, testimonials
 404.html              Branded not-found page
+js/boot.js             Runs first on every page: file:// warning, never-stuck loading screen
+asset/                 Logo (Astitva logo.jpeg is the original; logo-mark/logo-full .webp,
+                       favicon, apple-touch-icon and og-image are generated from it)
 js/firebase-config.js  All API keys / IDs live here
 js/journeys-data.js    17 journeys x 7 modules, check-ins, recommendations
 js/program-data.js     The 21-day course content (FREE_RESET is unused legacy content)
