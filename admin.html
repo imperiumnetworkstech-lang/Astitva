@@ -61,7 +61,7 @@
 
     <div id="adminContent" style="display:none;">
       <h2 style="font-size:1.4rem;">Free access for friends</h2>
-      <p style="max-width:640px;">Enter their email and choose what's free. When they sign in with that email (Google is easiest), it's already unlocked — no payment screens. They still go one module a day, and 7 days before 21 unless you tick the last box.</p>
+      <p style="max-width:640px;">Anyone can sign up on their own. Use this to give someone free access — and, if you like, create their login for them. When they sign in with that email (Google or email &amp; password), it's already unlocked — no payment screens. They still go one module a day, and 7 days before 21 unless you tick the last box.</p>
       <div class="card" style="margin-bottom:18px;">
         <form id="grantForm">
           <div class="form-group"><label for="grEmail">Their email</label><input type="email" id="grEmail" required inputmode="email" placeholder="friend@gmail.com"></div>
@@ -71,6 +71,8 @@
             <label class="consent-check"><input type="checkbox" id="grExpert"><span>1:1 sessions with Murti free</span></label>
             <label class="consent-check"><input type="checkbox" id="grSkip"><span>Open the 21 days without finishing a 7-day journey first</span></label>
           </div>
+          <label class="consent-check" style="border-top:1px solid var(--border);margin-top:6px;padding-top:14px;"><input type="checkbox" id="grCreate"><span>Also create their login now — they get an email with a link to set their own password. (Skip this if they'll just tap "Continue with Google".)</span></label>
+          <div class="form-group" id="grNameWrap" style="display:none;"><label for="grName">Their name</label><input type="text" id="grName" placeholder="e.g. Priya Shah"></div>
           <div class="form-group"><label for="grNote">Note <span class="form-hint">(only you see this)</span></label><input type="text" id="grNote" placeholder="e.g. Priya — friend, pilot tester"></div>
           <button type="submit" class="btn btn-primary" id="grSubmit">Give free access</button>
         </form>

@@ -48,6 +48,14 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
+
+// A second Firebase instance so an admin can create someone else's account
+// (admin.html) without being signed out of their own.
+let helperApp = null;
+export function helperAuthAndDb() {
+  if (!helperApp) helperApp = initializeApp(firebaseConfig, "admin-helper");
+  return { auth: getAuth(helperApp), db: getFirestore(helperApp) };
+}
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 

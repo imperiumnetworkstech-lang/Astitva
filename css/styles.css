@@ -835,3 +835,9 @@ blockquote{margin:0 0 10px;padding:12px 16px;border-left:3px solid var(--gold);b
   #adminStats,#statPills{display:grid !important;grid-template-columns:1fr 1fr;}
   .stat-pill{min-width:0;}
 }
+
+/* show/hide password */
+.pw-wrap{position:relative;}
+.pw-wrap input{padding-right:52px !important;}
+.pw-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;color:var(--ink-faint);font-size:1.15rem;cursor:pointer;border-radius:10px;}
+.pw-toggle:hover,.pw-toggle[aria-pressed="true"]{color:var(--terracotta);}

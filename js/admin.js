@@ -1,5 +1,8 @@
 // ===================== Admin dashboard =====================
-import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, collection, getDocs, query, orderBy, isAdminEmail, PRICING } from "./firebase-config.js";
+import {
+  db, doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, collection, getDocs, query, orderBy, isAdminEmail, PRICING,
+  helperAuthAndDb, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail, signOut
+} from "./firebase-config.js";
 import { watchAuth } from "./auth.js";
 import { liveStreak } from "./course-logic.js";
 import { toast } from "./main.js";
@@ -361,8 +364,16 @@ $("grantForm").addEventListener("submit", async (e) => {
   btn.disabled = true;
   try {
     await setDoc(doc(db, "grants", email), grant);
-    toast(`Done — ${email} has free access once they sign in.`, "success");
+    if ($("grCreate").checked) {
+      const created = await createLoginFor(email, $("grName").value.trim());
+      toast(created
+        ? `Login created — ${email} will get an email to set their password.`
+        : `${email} already has an account — their free access applies next time they sign in.`, "success");
+    } else {
+      toast(`Done — ${email} has free access once they sign in.`, "success");
+    }
     $("grantForm").reset();
+    $("grNameWrap").style.display = "none";
     $("grJourneys").checked = true;
     $("grChallenge").checked = true;
     await loadAdmin();
@@ -371,3 +382,34 @@ $("grantForm").addEventListener("submit", async (e) => {
   }
   btn.disabled = false;
 });
+
+$("grCreate").addEventListener("change", () => {
+  $("grNameWrap").style.display = $("grCreate").checked ? "block" : "none";
+});
+
+// Create the account on a separate Firebase instance (so the admin stays signed in),
+// write its user doc as that new user, then email a "set your password" link.
+// Returns false if the email already has an account.
+async function createLoginFor(email, name) {
+  const { auth: helperAuth, db: helperDb } = helperAuthAndDb();
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  const tempPassword = Array.from(bytes, b => b.toString(36).padStart(2, "0")).join("") + "Aa1!";
+  let cred;
+  try {
+    cred = await createUserWithEmailAndPassword(helperAuth, email, tempPassword);
+  } catch (e) {
+    if (e && e.code === "auth/email-already-in-use") return false;
+    throw e;
+  }
+  const displayName = name || email.split("@")[0];
+  await updateProfile(cred.user, { displayName });
+  await setDoc(doc(helperDb, "users", cred.user.uid), {
+    email, displayName, photoURL: null, provider: "password",
+    createdAt: serverTimestamp(), role: "user", createdByAdmin: true,
+    enrolled: false, challengeProgress: {}, testimonials: [],
+    streak: { current: 0, best: 0, lastDay: null }
+  });
+  await sendPasswordResetEmail(helperAuth, email);
+  await signOut(helperAuth);
+  return true;
+}

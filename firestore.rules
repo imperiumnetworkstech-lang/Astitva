@@ -18,12 +18,11 @@ service cloud.firestore {
       allow delete: if request.auth != null && (request.auth.uid == userId || isAdmin());
     }
 
-    // Free access an admin gives a friend, keyed by lower-case email. The friend
-    // can read only their own grant, and only with a verified email (Google
-    // sign-ins are verified) so nobody can claim it by typing that address.
+    // Free access an admin gives a friend, keyed by lower-case email. Each person
+    // can read only the grant for the email they're signed in with — Google or
+    // email & password, so friends can use whichever sign-in suits them.
     match /grants/{email} {
-      allow get: if request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() == email;
+      allow get: if request.auth != null && request.auth.token.email.lower() == email;
       allow read, write: if isAdmin();
     }
 

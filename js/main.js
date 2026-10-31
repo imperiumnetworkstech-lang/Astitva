@@ -212,3 +212,18 @@ try {
     document.body.appendChild(bar);
   }
 } catch (e) { /* storage unavailable — skip the banner */ }
+
+// ---------------- Show / hide password ----------------
+// <div class="pw-wrap"><input type="password" id="x"><button class="pw-toggle" data-for="x"></button></div>
+document.querySelectorAll(".pw-toggle").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const input = document.getElementById(btn.dataset.for);
+    if (!input) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.setAttribute("aria-pressed", String(show));
+    btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    btn.innerHTML = `<i class="bi ${show ? "bi-eye-slash" : "bi-eye"}"></i>`;
+    input.focus();
+  });
+});
