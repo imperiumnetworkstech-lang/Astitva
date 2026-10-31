@@ -1,7 +1,7 @@
 // ===================== The ASTITVA Life Assessment — runner =====================
 import { db, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "./firebase-config.js";
 import { watchAuth } from "./auth.js";
-import { toast } from "./main.js";
+import { toast, PENDING_ASSESSMENT_KEY } from "./main.js";
 import { PILLARS, scoreBand } from "./life-assessment-data.js";
 import { getJourneysByArea } from "./journeys-data.js";
 
@@ -110,16 +110,19 @@ async function renderResults() {
   const lowest = [...pillarScores].sort((a, b) => a.pct - b.pct)[0];
   const firstJourney = getJourneysByArea(lowest.lifeArea)[0];
 
+  const scores = Object.fromEntries(pillarScores.map(p => [p.slug, p.pct]));
   if (currentUser) {
     try {
       await updateDoc(doc(db, "users", currentUser.uid), {
-        lifeAssessment: {
-          scores: Object.fromEntries(pillarScores.map(p => [p.slug, p.pct])),
-          overall,
-          completedAt: serverTimestamp()
-        }
+        lifeAssessment: { scores, overall, completedAt: serverTimestamp() }
       });
     } catch (e) { /* non-fatal — results still shown */ }
+  } else {
+    // Logged out: keep the result in this browser so main.js can save it to
+    // the account as soon as they sign up or log in.
+    try {
+      localStorage.setItem(PENDING_ASSESSMENT_KEY, JSON.stringify({ scores, overall }));
+    } catch (e) { /* storage unavailable — results are still shown */ }
   }
 
   $("assessContainer").innerHTML = `

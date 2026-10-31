@@ -23,14 +23,21 @@ function toDate(ts) {
   if (ts instanceof Date) return ts;
   return new Date(ts);
 }
+// Days unlock at local midnight (calendar days), not 24h after the start time.
+function startOfDay(date) {
+  const d = new Date(date.getTime());
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
 function dayNumberSince(startDate) {
   if (!startDate) return 0;
-  const diff = Date.now() - startDate.getTime();
-  return Math.floor(diff / DAY_MS) + 1;
+  // Math.round absorbs the ±1h of a DST change between the two midnights.
+  return Math.round((startOfDay(new Date()) - startOfDay(startDate)) / DAY_MS) + 1;
 }
 function formatUnlockDate(startDate, dayIndex) {
   if (!startDate) return "";
-  const d = new Date(startDate.getTime() + (dayIndex - 1) * DAY_MS);
+  const d = startOfDay(startDate);
+  d.setDate(d.getDate() + dayIndex - 1);
   return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 }
 function escapeHtml(str) {

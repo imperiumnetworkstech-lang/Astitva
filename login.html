@@ -148,8 +148,11 @@
   const plan = hash.includes("founding") ? "founding" : (hash.includes("standard") ? "standard" : null);
   const redirectTarget = () => "dashboard.html" + (plan ? `#${encodeURIComponent(plan)}` : "");
 
-  // If already logged in, skip straight to dashboard
-  watchAuth(user => { if (user) location.href = redirectTarget(); });
+  // If already logged in, skip straight to dashboard. While a form is mid-submit,
+  // the auth state fires before signUp() has saved the name and user doc —
+  // let the submit handler do the redirect once that's finished.
+  let submitting = false;
+  watchAuth(user => { if (user && !submitting) location.href = redirectTarget(); });
 
   const tabLogin = document.getElementById("tabLogin");
   const tabSignup = document.getElementById("tabSignup");
@@ -200,6 +203,7 @@
     errBox.classList.remove("show");
     const btn = document.getElementById("suSubmit");
     setBusy(btn, true, "Create Free Account");
+    submitting = true;
     try {
       await signUp(
         document.getElementById("suName").value.trim(),
@@ -208,6 +212,7 @@
       );
       location.href = redirectTarget();
     } catch (err) {
+      submitting = false;
       showError(friendlyAuthError(err));
       setBusy(btn, false, "Create Free Account");
     }
@@ -218,10 +223,12 @@
     errBox.classList.remove("show");
     const btn = document.getElementById("liSubmit");
     setBusy(btn, true, "Log In");
+    submitting = true;
     try {
       await logIn(document.getElementById("liEmail").value.trim(), document.getElementById("liPassword").value);
       location.href = redirectTarget();
     } catch (err) {
+      submitting = false;
       showError(friendlyAuthError(err));
       setBusy(btn, false, "Log In");
     }
@@ -229,10 +236,12 @@
 
   document.getElementById("googleBtn").addEventListener("click", async () => {
     errBox.classList.remove("show");
+    submitting = true;
     try {
       await googleAuth();
       location.href = redirectTarget();
     } catch (err) {
+      submitting = false;
       showError(friendlyAuthError(err));
     }
   });
