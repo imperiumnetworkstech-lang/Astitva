@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
 <title>My Profile — ASTITVA</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕉️</text></svg>">
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
-<body>
+<body class="app-page">
 <script>
 (function () {
   if (location.protocol === "file:") {
@@ -31,11 +32,10 @@
       <span class="brand-tag">A Way of Living</span>
     </a>
     <ul class="nav-links" id="navLinks">
-      <li><a href="index.html">Home</a></li>
+      <li><a href="dashboard.html">My Learning</a></li>
       <li><a href="journeys.html">Journeys</a></li>
-      <li><a href="life-assessment.html">Life Assessment</a></li>
-      <li><a href="dashboard.html">My Program</a></li>
-      <li><a href="expert.html">Talk to an Expert</a></li>
+      <li><a href="challenge.html">21 Days</a></li>
+      <li><a href="expert.html">Talk to Murti</a></li>
     </ul>
     <div class="nav-actions">
       <div id="navAuthSlot" style="display:flex;gap:10px;align-items:center;"></div>
@@ -44,74 +44,105 @@
   </div>
 </nav>
 
-<header class="dash-header">
-  <div class="container">
-    <span class="eyebrow">Your Account</span>
-    <h1>My Profile</h1>
-    <p>Add a photo and a few details so your program feels like yours.</p>
-  </div>
-</header>
+<main class="app-main" id="profileMain">
+  <div class="container narrow">
 
-<main class="section" id="profileMain">
-  <div class="container">
-    <div class="profile-grid">
-
-      <div class="card" style="padding:34px;">
-        <div class="profile-photo-wrap">
-          <label class="avatar-edit-trigger" for="photoInput">
-            <span class="avatar avatar-lg" id="avatarPreview">?</span>
-            <span class="cam"><i class="bi bi-camera-fill"></i></span>
-          </label>
-          <input type="file" id="photoInput" accept="image/*" style="display:none;">
-          <div class="profile-photo-btns">
-            <strong id="profileNameDisplay" style="font-size:1.1rem;">—</strong>
-            <span style="font-size:.82rem;color:var(--ink-faint);">Click the photo to change it</span>
-            <div class="profile-badges" id="profileBadges"></div>
-          </div>
-        </div>
-
-        <div id="formError" class="form-error"></div>
-        <div id="formSuccess" class="form-success"></div>
-
-        <form id="profileForm">
-          <div class="form-group">
-            <label for="pfName">Full name</label>
-            <input type="text" id="pfName" required placeholder="Your name">
-          </div>
-          <div class="form-group">
-            <label for="pfPhone">Phone number</label>
-            <input type="tel" id="pfPhone" placeholder="e.g. 07123 456789">
-          </div>
-          <div class="form-group">
-            <label for="pfCity">City</label>
-            <input type="text" id="pfCity" placeholder="e.g. Harrow, London">
-          </div>
-          <div class="form-group">
-            <label for="pfAbout">About you</label>
-            <textarea id="pfAbout" placeholder="What brought you to ASTITVA? (optional, just for you)"></textarea>
-          </div>
-          <button type="submit" class="btn btn-primary" id="pfSubmit">
-            <span class="btn-label">Save Changes</span>
-          </button>
-        </form>
+    <section class="profile-card">
+      <label class="avatar-edit-trigger" for="photoInput" title="Change photo">
+        <span class="avatar avatar-lg" id="avatarPreview">?</span>
+        <span class="cam"><i class="bi bi-camera-fill"></i></span>
+      </label>
+      <input type="file" id="photoInput" accept="image/*" style="display:none;">
+      <div class="profile-id">
+        <h1 id="profileNameDisplay">—</h1>
+        <span id="infoEmail">—</span>
+        <div class="profile-badges" id="profileBadges"></div>
       </div>
+    </section>
 
-      <div style="display:flex;flex-direction:column;gap:24px;">
-        <div class="card">
-          <h3 style="font-size:1.05rem;">Account</h3>
-          <div class="info-row"><span class="k">Email</span><span class="v" id="infoEmail">—</span></div>
-          <div class="info-row"><span class="k">Member since</span><span class="v" id="infoJoined">—</span></div>
-          <div class="info-row"><span class="k">Plan</span><span class="v" id="infoPlan">—</span></div>
-        </div>
-
-        <div class="card">
-          <h3 style="font-size:1.05rem;">Security</h3>
-          <p style="font-size:.85rem;">Reset your password by email.</p>
-          <button class="btn btn-outline btn-block" id="resetPwBtn" type="button">Send Password Reset Email</button>
+    <section class="streak-card" id="streak">
+      <div class="streak-top">
+        <div class="streak-big"><i class="bi bi-fire"></i><strong id="streakNow">0</strong></div>
+        <div>
+          <strong id="streakTitle">Day streak</strong>
+          <span id="streakSub">Complete one module a day to keep it alive.</span>
         </div>
       </div>
+      <div class="streak-stats">
+        <div><strong id="streakBest">0</strong><span>Best streak</span></div>
+        <div><strong id="statModules">0</strong><span>Modules done</span></div>
+        <div><strong id="statJourneys">0</strong><span>Journeys done</span></div>
+      </div>
+      <div class="heatmap" id="heatmap" aria-label="Last 5 weeks"></div>
+      <div class="heatmap-legend"><span>5 weeks ago</span><span>Today</span></div>
+    </section>
 
+    <h2 class="section-label">Your details</h2>
+    <div class="card">
+      <div id="formError" class="form-error"></div>
+      <div id="formSuccess" class="form-success"></div>
+      <form id="profileForm">
+        <div class="form-group">
+          <label for="pfName">Full name</label>
+          <input type="text" id="pfName" required autocomplete="name" placeholder="Your name">
+        </div>
+        <div class="form-group">
+          <label for="pfPhone">Phone number <span class="form-hint">(optional — only used to arrange 1:1 sessions)</span></label>
+          <input type="tel" id="pfPhone" autocomplete="tel" placeholder="e.g. 07123 456789">
+        </div>
+        <div class="form-group">
+          <label for="pfCity">City <span class="form-hint">(optional)</span></label>
+          <input type="text" id="pfCity" autocomplete="address-level2" placeholder="e.g. Harrow, London">
+        </div>
+        <div class="form-group">
+          <label for="pfAbout">About you <span class="form-hint">(optional, just for you)</span></label>
+          <textarea id="pfAbout" placeholder="What brought you to ASTITVA?"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="pfSubmit"><span class="btn-label">Save Changes</span></button>
+      </form>
     </div>
+
+    <h2 class="section-label">Account</h2>
+    <div class="card">
+      <div class="info-row"><span class="k">Member since</span><span class="v" id="infoJoined">—</span></div>
+      <div class="info-row"><span class="k">Courses</span><span class="v" id="infoPlan">—</span></div>
+      <div class="info-row"><span class="k">Sign-in</span><span class="v" id="infoProvider">—</span></div>
+      <button class="btn btn-outline btn-block" id="resetPwBtn" type="button" style="margin-top:14px;display:none;">Send password reset email</button>
+      <button class="btn btn-ghost btn-block" id="logoutBtn" type="button" style="margin-top:8px;"><i class="bi bi-box-arrow-right"></i> Log out</button>
+    </div>
+
+    <h2 class="section-label" id="privacy">Your data &amp; privacy</h2>
+    <div class="card privacy-card">
+      <p style="font-size:.9rem;">You're in control of your personal data under the UK GDPR and India's Digital Personal Data Protection Act, 2023. <a href="privacy.html" style="color:var(--terracotta);font-weight:700;">Read the Privacy Notice</a></p>
+      <div class="info-row"><span class="k">Consent given</span><span class="v" id="infoConsent">—</span></div>
+
+      <div class="privacy-action">
+        <span class="jr-ico"><i class="bi bi-download"></i></span>
+        <div class="jr-text"><strong>Download my data</strong><span>Everything we hold about you, as a JSON file.</span></div>
+        <button class="btn btn-outline btn-sm" id="exportBtn" type="button">Download</button>
+      </div>
+
+      <details class="privacy-details">
+        <summary><span class="jr-ico"><i class="bi bi-person-heart"></i></span><span class="jr-text"><strong>Nominate someone</strong><span>Who can exercise your data rights if you can't.</span></span><i class="bi bi-chevron-down"></i></summary>
+        <form id="nomineeForm" style="padding-top:12px;">
+          <div class="form-group"><label for="nmName">Nominee's name</label><input type="text" id="nmName" placeholder="Full name"></div>
+          <div class="form-group"><label for="nmEmail">Nominee's email</label><input type="email" id="nmEmail" placeholder="name@example.com"></div>
+          <button type="submit" class="btn btn-outline btn-block btn-sm">Save nominee</button>
+        </form>
+      </details>
+
+      <details class="privacy-details danger">
+        <summary><span class="jr-ico"><i class="bi bi-trash3-fill"></i></span><span class="jr-text"><strong>Withdraw consent &amp; delete account</strong><span>Erases your profile, progress and reflections.</span></span><i class="bi bi-chevron-down"></i></summary>
+        <div style="padding-top:12px;">
+          <p style="font-size:.88rem;">This can't be undone. Payment records for any booking are kept, without your name or contact details, as accounting law requires. Any testimonial on the homepage is removed.</p>
+          <div class="form-group" id="delPwWrap" style="display:none;"><label for="delPassword">Your password</label><input type="password" id="delPassword" autocomplete="current-password"></div>
+          <div class="form-group"><label for="delConfirm">Type <strong>DELETE</strong> to confirm</label><input type="text" id="delConfirm" autocomplete="off" autocapitalize="characters"></div>
+          <button class="btn btn-danger btn-block" id="deleteBtn" type="button" disabled>Delete my account</button>
+        </div>
+      </details>
+      <p class="form-hint" style="margin-top:14px;">Questions or a complaint? Our Grievance Officer: <a href="mailto:avanteiapvtltd@gmail.com" style="color:var(--terracotta);">avanteiapvtltd@gmail.com</a></p>
+    </div>
+
   </div>
 </main>
 

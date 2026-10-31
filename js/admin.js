@@ -1,6 +1,7 @@
 // ===================== Admin dashboard =====================
 import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, collection, getDocs, query, orderBy, isAdminEmail, PRICING } from "./firebase-config.js";
 import { watchAuth } from "./auth.js";
+import { liveStreak } from "./course-logic.js";
 import { toast } from "./main.js";
 import { LIFE_AREAS } from "./journeys-data.js";
 
@@ -46,14 +47,20 @@ watchAuth(async (user) => {
 });
 
 async function loadAdmin() {
-  const [usersSnap, seatsSnap, tasterSnap, bookingsSnap, publishedSnap] = await Promise.all([
+  const [usersSnap, seatsSnap, tasterSnap, bookingsSnap, publishedSnap, grantsSnap] = await Promise.all([
     getDocs(query(collection(db, "users"), orderBy("createdAt", "desc"))).catch(() => getDocs(collection(db, "users"))),
     getDoc(doc(db, "meta", "foundingCohort")),
     getDoc(doc(db, "meta", "freeTaster")),
     getDocs(query(collection(db, "bookings"), orderBy("createdAt", "desc"))).catch(() => getDocs(collection(db, "bookings"))),
     // Fails until the testimonials rule in firestore.rules is published — don't let that break the page.
-    getDocs(collection(db, "testimonials")).catch(() => null)
+    getDocs(collection(db, "testimonials")).catch(() => null),
+    getDocs(collection(db, "grants")).catch(() => null)
   ]);
+
+  const grants = [];
+  if (grantsSnap) grantsSnap.forEach(d => grants.push({ email: d.id, ...d.data() }));
+  const grantedEmails = new Set(grants.map(g => g.email));
+  renderGrants(grants, !!grantsSnap);
 
   const users = [];
   usersSnap.forEach(d => users.push({ id: d.id, ...d.data() }));
@@ -88,14 +95,15 @@ async function loadAdmin() {
       <tr>
         <td>${escapeHtml(u.displayName || "—")}</td>
         <td>${escapeHtml(u.email || "—")}</td>
-        <td>${admin ? `<span class="badge badge-warn">Admin</span>` : `<span class="badge badge-lock">Member</span>`}</td>
+        <td>${admin ? `<span class="badge badge-warn">Admin</span>` : (grantedEmails.has((u.email || "").toLowerCase()) ? `<span class="badge badge-warn">Gifted</span>` : `<span class="badge badge-lock">Member</span>`)}</td>
+        <td>${liveStreak(u.streak) ? `<i class="bi bi-fire" style="color:#E8590C;"></i> ${liveStreak(u.streak)}` : "—"}</td>
         <td>${journeysPaidCount ? `<span class="badge badge-success">${journeysPaidCount} purchased</span>` : `<span class="badge badge-lock">none</span>`}</td>
         <td>${journeysCompletedCount || "—"}</td>
         <td>${u.enrolled ? `<span class="badge badge-success">${escapeHtml(u.enrolledPlan || "yes")}</span>` : `<span class="badge badge-lock">no</span>`}</td>
         <td>${u.enrolled ? `${challengeCompleted} / 21` : "—"}</td>
         <td>${joined ? joined.toLocaleDateString("en-GB") : "—"}</td>
       </tr>`;
-  }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--ink-faint);">No members yet.</td></tr>`;
+  }).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--ink-faint);">No members yet.</td></tr>`;
 
   const testimonials = [];
   users.forEach(u => {
@@ -295,3 +303,71 @@ Warmly,
 The ASTITVA Team`;
   return `mailto:${encodeURIComponent(booking.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
+
+// ---------------- Free access grants ----------------
+// grants/{email} — read by course-logic.js loadGrant() when that person signs in.
+const GRANT_LABELS = { journeys: "7-day", challenge: "21-day", expert: "1:1", skipOrder: "skip order" };
+
+function renderGrants(grants, ok) {
+  const body = $("grantsTableBody");
+  if (!ok) {
+    body.innerHTML = `<tr><td colspan="5" style="color:var(--danger);">Couldn't load — publish the latest firestore.rules (it adds the grants rule).</td></tr>`;
+    return;
+  }
+  body.innerHTML = grants.length ? grants.map(g => {
+    const added = toDate(g.createdAt);
+    const what = Object.keys(GRANT_LABELS).filter(k => g[k]).map(k => `<span class="badge badge-success" style="margin:2px;">${GRANT_LABELS[k]}</span>`).join("");
+    return `
+      <tr>
+        <td>${escapeHtml(g.email)}</td>
+        <td>${what || "—"}</td>
+        <td style="white-space:normal;max-width:220px;">${escapeHtml(g.note || "")}</td>
+        <td>${added ? added.toLocaleDateString("en-GB") : "—"}</td>
+        <td><button class="btn btn-sm btn-ghost gr-revoke" type="button" data-email="${escapeHtml(g.email)}">Revoke</button></td>
+      </tr>`;
+  }).join("") : `<tr><td colspan="5" style="text-align:center;color:var(--ink-faint);">No one yet.</td></tr>`;
+
+  body.querySelectorAll(".gr-revoke").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm(`Remove free access for ${btn.dataset.email}? Anything they already started stays unlocked.`)) return;
+    btn.disabled = true;
+    try {
+      await deleteDoc(doc(db, "grants", btn.dataset.email));
+      toast("Free access removed.", "success");
+      await loadAdmin();
+    } catch (e) {
+      toast("Couldn't remove it — please try again.", "error");
+      btn.disabled = false;
+    }
+  }));
+}
+
+$("grantForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("grEmail").value.trim().toLowerCase();
+  if (!email) return;
+  const grant = {
+    journeys: $("grJourneys").checked,
+    challenge: $("grChallenge").checked,
+    expert: $("grExpert").checked,
+    skipOrder: $("grSkip").checked,
+    note: $("grNote").value.trim(),
+    createdAt: serverTimestamp()
+  };
+  if (!grant.journeys && !grant.challenge && !grant.expert && !grant.skipOrder) {
+    toast("Tick at least one thing to give for free.", "error");
+    return;
+  }
+  const btn = $("grSubmit");
+  btn.disabled = true;
+  try {
+    await setDoc(doc(db, "grants", email), grant);
+    toast(`Done — ${email} has free access once they sign in.`, "success");
+    $("grantForm").reset();
+    $("grJourneys").checked = true;
+    $("grChallenge").checked = true;
+    await loadAdmin();
+  } catch (err) {
+    toast("Couldn't save — publish the latest firestore.rules first.", "error");
+  }
+  btn.disabled = false;
+});

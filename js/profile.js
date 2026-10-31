@@ -1,9 +1,14 @@
-// ===================== Profile page: edit details + photo upload =====================
+// ===================== Profile: identity, streak, details, data rights =====================
 // Photos are resized/compressed client-side to a small JPEG data URL and stored
 // directly on the Firestore user doc (no Firebase Storage / Blaze plan needed).
-import { db, doc, getDoc, updateDoc, updateProfile, auth, isAdminEmail, PRICING } from "./firebase-config.js";
-import { watchAuth, resetPassword, friendlyAuthError } from "./auth.js";
+// Google sign-ins start with their Google photo, which a member can replace here.
+import { db, doc, getDoc, updateDoc, updateProfile, auth, PRICING } from "./firebase-config.js";
+import {
+  watchAuth, ensureUserDoc, ensureConsent, resetPassword, friendlyAuthError, logOut,
+  exportMyData, deleteMyAccount
+} from "./auth.js";
 import { toast } from "./main.js";
+import { liveStreak, activeDays, dayKey, toDate, loadGrant, accessFor, completedJourneySlugs } from "./course-logic.js";
 
 const $ = (id) => document.getElementById(id);
 const MAX_UPLOAD_BYTES = 12 * 1024 * 1024; // 12MB raw file cap before we ever touch it
@@ -11,13 +16,9 @@ const AVATAR_SIZE = 320;
 
 let currentUser = null;
 let userData = null;
+let access = null;
 let pendingPhoto = null; // data URL staged from a new photo pick, saved on submit
 
-function toDate(ts) {
-  if (!ts) return null;
-  if (typeof ts.toDate === "function") return ts.toDate();
-  return new Date(ts);
-}
 function escapeHtml(str) {
   const d = document.createElement("div");
   d.textContent = str == null ? "" : String(str);
@@ -25,52 +26,97 @@ function escapeHtml(str) {
 }
 function setAvatar(el, name, photoURL) {
   el.innerHTML = photoURL
-    ? `<img class="avatar-img" src="${photoURL}" alt="">`
+    ? `<img class="avatar-img" src="${escapeHtml(photoURL)}" alt="" referrerpolicy="no-referrer">`
     : escapeHtml((name || "?").charAt(0).toUpperCase());
 }
+const isGoogle = () => (currentUser.providerData || []).some(p => p.providerId === "google.com");
 
 watchAuth(async (user) => {
   if (!user) { location.href = "login.html"; return; }
   currentUser = user;
-  const snap = await getDoc(doc(db, "users", user.uid));
-  userData = snap.data() || {};
+  const snap = await ensureUserDoc(user);
+  await ensureConsent(user, snap.data());
+  access = accessFor(user, await loadGrant(user));
+  const fresh = await getDoc(doc(db, "users", user.uid));
+  userData = fresh.data() || {};
   render();
   $("pageLoader").style.display = "none";
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView({ behavior: "smooth" });
 });
 
 function render() {
   const name = userData.displayName || currentUser.displayName || currentUser.email.split("@")[0];
   setAvatar($("avatarPreview"), name, userData.photoURL);
   $("profileNameDisplay").textContent = name;
+  $("infoEmail").textContent = currentUser.email;
 
   $("pfName").value = name || "";
   $("pfPhone").value = userData.phone || "";
   $("pfCity").value = userData.city || "";
   $("pfAbout").value = userData.about || "";
 
-  $("infoEmail").textContent = currentUser.email;
   const joined = toDate(userData.createdAt);
   $("infoJoined").textContent = joined ? joined.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—";
+  $("infoProvider").innerHTML = isGoogle() ? '<i class="bi bi-google"></i> Google' : "Email & password";
+  $("resetPwBtn").style.display = isGoogle() ? "none" : "block";
+  $("delPwWrap").style.display = isGoogle() ? "none" : "block";
 
-  const isAdmin = isAdminEmail(currentUser.email);
+  const consentAt = userData.consent && toDate(userData.consent.at);
+  $("infoConsent").textContent = consentAt ? consentAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
+  if (userData.nominee) {
+    $("nmName").value = userData.nominee.name || "";
+    $("nmEmail").value = userData.nominee.email || "";
+  }
+
+  // Courses summary + badges
+  const completed = completedJourneySlugs(userData).length;
   const journeysState = userData.journeys || {};
-  const completedCount = Object.values(journeysState).filter(j => j.completed).length;
-  const inProgressCount = Object.values(journeysState).filter(j => j.started && !j.completed).length;
-
-  let planText = "Exploring free journeys";
-  if (completedCount) planText = `${completedCount} journey${completedCount === 1 ? "" : "s"} completed`;
-  else if (inProgressCount) planText = `${inProgressCount} journey${inProgressCount === 1 ? "" : "s"} in progress`;
-  if (isAdmin) planText = "Admin — full access";
-  else if (userData.enrolled) planText = userData.enrolledPlan === "founding" ? `21-Day Alignment Journey (Founding £${PRICING.founding.amount})` : `21-Day Alignment Journey (£${PRICING.standard.amount})`;
-  $("infoPlan").textContent = planText;
+  const inProgress = Object.values(journeysState).filter(j => j.started && !j.completed).length;
+  const parts = [];
+  if (completed) parts.push(`${completed} journey${completed === 1 ? "" : "s"} done`);
+  else if (inProgress) parts.push("7-day journey in progress");
+  if (userData.enrolled || access.admin) parts.push(userData.challengeCompleted ? "21 days complete" : "21 days enrolled");
+  $("infoPlan").textContent = parts.join(" · ") || "Not started yet";
 
   const badges = [];
-  if (isAdmin) badges.push(`<span class="badge badge-warn">Admin</span>`);
-  if (userData.enrolled) badges.push(`<span class="badge badge-success">21-Day Alignment Journey</span>`);
-  if (completedCount) badges.push(`<span class="badge badge-success">${completedCount} Journey${completedCount === 1 ? "" : "s"} Completed</span>`);
-  if (!isAdmin && !userData.enrolled && !completedCount) badges.push(`<span class="badge badge-lock">Just Getting Started</span>`);
-  if (userData.challengeCompleted) badges.push(`<span class="badge badge-success">21-Day Alignment Complete</span>`);
+  if (access.admin) badges.push(`<span class="badge badge-warn">Admin</span>`);
+  else if (access.granted) badges.push(`<span class="badge badge-warn">Gifted access</span>`);
+  if (completed) badges.push(`<span class="badge badge-success">${completed} Journey${completed === 1 ? "" : "s"}</span>`);
+  if (userData.enrolled) badges.push(`<span class="badge badge-success">21-Day ${userData.enrolledPlan === "founding" ? "· Founding" : ""}</span>`);
+  if (userData.challengeCompleted) badges.push(`<span class="badge badge-success">21 Days Complete</span>`);
   $("profileBadges").innerHTML = badges.join("");
+
+  renderStreak();
+}
+
+function renderStreak() {
+  const now = liveStreak(userData.streak);
+  const best = Math.max((userData.streak && userData.streak.best) || 0, now);
+  const days = activeDays(userData);
+  $("streakNow").textContent = now;
+  $("streakTitle").textContent = now === 1 ? "Day streak" : `${now}-day streak`;
+  const doneToday = days.has(dayKey());
+  $("streakSub").textContent = now
+    ? (doneToday ? "Today's module is done — see you tomorrow." : "Complete today's module to keep it alive.")
+    : "Complete one module today to start a streak.";
+  document.querySelector(".streak-card").classList.toggle("on", now > 0);
+  $("streakBest").textContent = best;
+
+  let modules = 0;
+  Object.values(userData.journeys || {}).forEach(j => { modules += Object.values(j.days || {}).filter(d => d.completed).length; });
+  modules += Object.values(userData.challengeProgress || {}).filter(d => d.completed).length;
+  $("statModules").textContent = modules;
+  $("statJourneys").textContent = completedJourneySlugs(userData).length;
+
+  // 5 weeks, oldest first, ending today
+  const cells = [];
+  for (let i = 34; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const k = dayKey(d);
+    cells.push(`<span class="${days.has(k) ? "on" : ""} ${i === 0 ? "today" : ""}" title="${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}"></span>`);
+  }
+  $("heatmap").innerHTML = cells.join("");
 }
 
 // ---------------- Photo pick + client-side resize/compress ----------------
@@ -95,7 +141,7 @@ $("photoInput").addEventListener("change", (e) => {
       ctx.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
       pendingPhoto = canvas.toDataURL("image/jpeg", 0.78);
       setAvatar($("avatarPreview"), $("pfName").value, pendingPhoto);
-      toast("Photo ready — click Save Changes to keep it.", "");
+      toast("Photo ready — tap Save Changes to keep it.", "");
     };
     img.onerror = () => toast("Couldn't read that image — please try another.", "error");
     img.src = ev.target.result;
@@ -133,8 +179,6 @@ $("profileForm").addEventListener("submit", async (e) => {
     userData = { ...userData, ...payload };
     pendingPhoto = null;
     render();
-    okBox.textContent = "Profile updated.";
-    okBox.classList.add("show");
     toast("Profile saved.", "success");
     if (window.refreshNavAuth) window.refreshNavAuth();
   } catch (err) {
@@ -145,12 +189,58 @@ $("profileForm").addEventListener("submit", async (e) => {
   btn.querySelector(".btn-label").textContent = "Save Changes";
 });
 
-// ---------------- Password reset ----------------
+// ---------------- Account ----------------
 $("resetPwBtn").addEventListener("click", async () => {
   try {
     await resetPassword(currentUser.email);
     toast("Password reset email sent — check your inbox.", "success");
   } catch (err) {
     toast(friendlyAuthError(err), "error");
+  }
+});
+$("logoutBtn").addEventListener("click", async () => {
+  await logOut();
+  location.href = "index.html";
+});
+
+// ---------------- Data rights ----------------
+$("exportBtn").addEventListener("click", async () => {
+  const btn = $("exportBtn");
+  btn.disabled = true;
+  try {
+    await exportMyData(currentUser);
+    toast("Your data file is downloading.", "success");
+  } catch (e) {
+    toast("Couldn't prepare your data — please try again.", "error");
+  }
+  btn.disabled = false;
+});
+
+$("nomineeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const nominee = { name: $("nmName").value.trim(), email: $("nmEmail").value.trim() };
+  try {
+    await updateDoc(doc(db, "users", currentUser.uid), { nominee: nominee.name || nominee.email ? nominee : null });
+    toast("Nominee saved.", "success");
+  } catch (err) {
+    toast("Couldn't save — please try again.", "error");
+  }
+});
+
+$("delConfirm").addEventListener("input", () => {
+  $("deleteBtn").disabled = $("delConfirm").value.trim().toUpperCase() !== "DELETE";
+});
+$("deleteBtn").addEventListener("click", async () => {
+  const btn = $("deleteBtn");
+  btn.disabled = true;
+  btn.textContent = "Deleting…";
+  try {
+    await deleteMyAccount(currentUser, $("delPassword").value);
+    toast("Your account and data have been deleted.", "success");
+    setTimeout(() => { location.href = "index.html"; }, 1200);
+  } catch (err) {
+    toast(friendlyAuthError(err), "error");
+    btn.disabled = false;
+    btn.textContent = "Delete my account";
   }
 });

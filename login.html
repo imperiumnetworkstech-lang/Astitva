@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Log In or Start Free — ASTITVA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Sign in — ASTITVA</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕉️</text></svg>">
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -40,36 +41,53 @@
   </div>
 </nav>
 
-<div class="container">
+<main class="auth-wrap">
   <div class="auth-card">
-    <div class="auth-tabs">
-      <div class="auth-tab" id="tabLogin">Log In</div>
-      <div class="auth-tab" id="tabSignup">Start Free</div>
+    <div class="auth-head">
+      <span class="consent-icon" style="margin:0 auto 14px;"><i class="bi bi-flower1"></i></span>
+      <h1 id="authTitle">Welcome to ASTITVA</h1>
+      <p id="authSub">Sign in to your courses — one module a day.</p>
+    </div>
+
+    <div id="inAppWarning" class="callout" style="display:none;margin-bottom:16px;">
+      <p><strong>Open this page in Chrome or Safari.</strong> Google sign-in doesn't work inside the Instagram / Facebook app browser. Tap <strong>⋯</strong> → <strong>Open in browser</strong>.</p>
     </div>
 
     <div id="formError" class="form-error"></div>
     <div id="formSuccess" class="form-success"></div>
 
+    <button type="button" class="btn btn-google btn-block btn-lg" id="googleBtn">
+      <svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span class="btn-label">Continue with Google</span>
+    </button>
+    <p class="form-hint center" style="margin:10px 0 0;">Your name and photo come straight from Google — nothing to type.</p>
+
+    <div class="or-divider"><span>or use email</span></div>
+
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab" id="tabLogin">Log in</button>
+      <button type="button" class="auth-tab" id="tabSignup">Create account</button>
+    </div>
+
     <!-- Sign up form -->
     <form id="signupForm" style="display:none;">
       <div class="form-group">
         <label for="suName">Name</label>
-        <input type="text" id="suName" required placeholder="Your first name">
+        <input type="text" id="suName" required autocomplete="name" placeholder="Your first name">
       </div>
       <div class="form-group">
         <label for="suEmail">Email</label>
-        <input type="email" id="suEmail" required placeholder="you@example.com">
+        <input type="email" id="suEmail" required autocomplete="email" inputmode="email" placeholder="you@example.com">
       </div>
       <div class="form-group">
         <label for="suPassword">Password</label>
-        <input type="password" id="suPassword" required minlength="6" placeholder="At least 6 characters">
+        <input type="password" id="suPassword" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters">
       </div>
-      <div class="checkbox-row" style="margin-bottom:18px;">
+      <label class="consent-check" style="margin-bottom:12px;">
         <input type="checkbox" id="suConsent" required>
-        <label for="suConsent">I agree to the <a href="terms.html" target="_blank" style="color:var(--terracotta);">Terms</a> and <a href="privacy.html" target="_blank" style="color:var(--terracotta);">Privacy Policy</a>, and understand ASTITVA is life education, not therapy or medical treatment.</label>
-      </div>
-      <button type="submit" class="btn btn-primary btn-block" id="suSubmit">
-        <span class="btn-label">Create Free Account</span>
+        <span style="font-weight:500;font-size:.85rem;">I'm 18 or older and agree to the <a href="terms.html" target="_blank" style="color:var(--terracotta);">Terms</a> and the <a href="privacy.html" target="_blank" style="color:var(--terracotta);">Privacy Notice</a>. I understand ASTITVA is life education, not therapy.</span>
+      </label>
+      <button type="submit" class="btn btn-primary btn-block btn-lg" id="suSubmit">
+        <span class="btn-label">Create Account</span>
       </button>
     </form>
 
@@ -77,28 +95,21 @@
     <form id="loginForm">
       <div class="form-group">
         <label for="liEmail">Email</label>
-        <input type="email" id="liEmail" required placeholder="you@example.com">
+        <input type="email" id="liEmail" required autocomplete="email" inputmode="email" placeholder="you@example.com">
       </div>
       <div class="form-group">
         <label for="liPassword">Password</label>
-        <input type="password" id="liPassword" required placeholder="Your password">
+        <input type="password" id="liPassword" required autocomplete="current-password" placeholder="Your password">
       </div>
-      <button type="submit" class="btn btn-primary btn-block" id="liSubmit">
+      <button type="submit" class="btn btn-primary btn-block btn-lg" id="liSubmit">
         <span class="btn-label">Log In</span>
       </button>
-      <p style="text-align:center;margin-top:14px;"><a href="#" id="forgotLink" style="font-size:.82rem;color:var(--ink-faint);">Forgot your password?</a></p>
+      <p style="text-align:center;margin-top:14px;"><a href="#" id="forgotLink" style="font-size:.85rem;color:var(--ink-soft);font-weight:600;">Forgot your password?</a></p>
     </form>
 
-    <div style="display:flex;align-items:center;gap:12px;margin:22px 0;">
-      <div style="flex:1;height:1px;background:var(--border);"></div>
-      <span style="font-size:.78rem;color:var(--ink-faint);">or</span>
-      <div style="flex:1;height:1px;background:var(--border);"></div>
-    </div>
-    <button type="button" class="btn btn-outline btn-block" id="googleBtn">Continue with Google</button>
-
-    <p class="form-hint" style="text-align:center;margin-top:18px;">Creating an account is free. Journeys start at £47 — you'll only pay when you begin one.</p>
+    <p class="form-hint center" style="margin-top:18px;">Creating an account is free. 7-day journeys are £47 — you only pay when you begin one. <a href="privacy.html" style="color:var(--terracotta);">How we use your data</a></p>
   </div>
-</div>
+</main>
 
 <footer class="footer">
   <div class="container">
@@ -139,7 +150,7 @@
 
 <script type="module" src="js/main.js"></script>
 <script type="module">
-  import { signUp, logIn, googleAuth, resetPassword, friendlyAuthError, watchAuth } from "./js/auth.js";
+  import { signUp, logIn, googleAuth, completeRedirectSignIn, initOneTap, isInAppBrowser, resetPassword, friendlyAuthError, watchAuth } from "./js/auth.js";
 
   // Hash-based routing (e.g. #signup, #signup-founding) — query strings get
   // stripped by some static hosts' clean-URL redirects, hashes always survive.
@@ -152,7 +163,8 @@
   // the auth state fires before signUp() has saved the name and user doc —
   // let the submit handler do the redirect once that's finished.
   let submitting = false;
-  watchAuth(user => { if (user && !submitting) location.href = redirectTarget(); });
+  let signedIn = false;
+  watchAuth(user => { signedIn = !!user; if (user && !submitting) location.href = redirectTarget(); });
 
   const tabLogin = document.getElementById("tabLogin");
   const tabSignup = document.getElementById("tabSignup");
@@ -174,6 +186,11 @@
   tabLogin.addEventListener("click", () => showTab("login"));
   tabSignup.addEventListener("click", () => showTab("signup"));
   showTab(mode === "signup" ? "signup" : "login");
+  if (mode === "signup") {
+    document.getElementById("authTitle").textContent = "Create your account";
+    document.getElementById("authSub").textContent = "Free to join. Start with one 7-day journey.";
+  }
+  if (isInAppBrowser()) document.getElementById("inAppWarning").style.display = "block";
 
   function setBusy(btn, busy, label) {
     btn.disabled = busy;
@@ -202,7 +219,7 @@
     e.preventDefault();
     errBox.classList.remove("show");
     const btn = document.getElementById("suSubmit");
-    setBusy(btn, true, "Create Free Account");
+    setBusy(btn, true, "Create Account");
     submitting = true;
     try {
       await signUp(
@@ -214,7 +231,7 @@
     } catch (err) {
       submitting = false;
       showError(friendlyAuthError(err));
-      setBusy(btn, false, "Create Free Account");
+      setBusy(btn, false, "Create Account");
     }
   });
 
@@ -234,17 +251,31 @@
     }
   });
 
-  document.getElementById("googleBtn").addEventListener("click", async () => {
+  const googleBtn = document.getElementById("googleBtn");
+  googleBtn.addEventListener("click", async () => {
     errBox.classList.remove("show");
     submitting = true;
+    setBusy(googleBtn, true, "Continue with Google");
     try {
-      await googleAuth();
-      location.href = redirectTarget();
+      const user = await googleAuth();
+      if (user) location.href = redirectTarget(); // null = redirecting to Google instead
     } catch (err) {
       submitting = false;
+      setBusy(googleBtn, false, "Continue with Google");
       showError(friendlyAuthError(err));
     }
   });
+
+  // Returning from the redirect fallback (popup was blocked).
+  submitting = true;
+  completeRedirectSignIn()
+    .then(user => {
+      submitting = false;
+      if (user || signedIn) location.href = redirectTarget();
+    })
+    .catch(err => { submitting = false; showError(friendlyAuthError(err)); });
+
+  initOneTap(() => { location.href = redirectTarget(); });
 
   document.getElementById("forgotLink").addEventListener("click", async (e) => {
     e.preventDefault();

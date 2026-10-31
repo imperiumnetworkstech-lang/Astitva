@@ -10,7 +10,14 @@ import {
   updateProfile,
   sendPasswordResetEmail,
   GoogleAuthProvider,
-  signInWithPopup
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  signInWithCredential,
+  reauthenticateWithPopup,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
+  deleteUser
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import {
   getFirestore,
@@ -26,6 +33,7 @@ import {
   query,
   orderBy,
   limit,
+  where,
   increment,
   arrayUnion
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
@@ -52,6 +60,13 @@ export {
   sendPasswordResetEmail,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  signInWithCredential,
+  reauthenticateWithPopup,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
+  deleteUser,
   doc,
   getDoc,
   setDoc,
@@ -64,6 +79,7 @@ export {
   query,
   orderBy,
   limit,
+  where,
   increment,
   arrayUnion
 };
@@ -84,6 +100,14 @@ export function isAdminEmail(email) {
 export const RAZORPAY_KEY_ID = "YOUR_RAZORPAY_KEY_ID";
 export const ZOOM_JOIN_URL = "https://zoom.us/wc/join/YOUR_MEETING_ID"; // Zoom web-client join link
 export const CALENDLY_URL = "https://calendly.com/YOUR-HANDLE/1-1-session";
+// Optional: Google One Tap on the login page and homepage. Paste the *Web client ID*
+// from Firebase Console -> Authentication -> Sign-in method -> Google -> Web SDK
+// configuration (it ends in .apps.googleusercontent.com). Leave empty to disable.
+export const GOOGLE_ONE_TAP_CLIENT_ID = "";
+
+// Bump when the privacy notice changes materially — everyone is asked to
+// consent again on their next visit (DPDP Act 2023 / UK GDPR).
+export const CONSENT_VERSION = "2026-11";
 
 export const PRICING = {
   journey: { amount: 47, label: "7-Day Journey", duration: 7 },

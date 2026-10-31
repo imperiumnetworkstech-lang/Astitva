@@ -35,7 +35,7 @@ function escapeHtml(str) {
 function avatarHtml(name, photoURL, sizeClass) {
   const initial = escapeHtml((name || "?").charAt(0).toUpperCase());
   if (photoURL) {
-    return `<span class="avatar ${sizeClass}"><img class="avatar-img" src="${photoURL}" alt=""></span>`;
+    return `<span class="avatar ${sizeClass}"><img class="avatar-img" src="${escapeHtml(photoURL)}" alt="" referrerpolicy="no-referrer"></span>`;
   }
   return `<span class="avatar ${sizeClass}">${initial}</span>`;
 }
@@ -72,12 +72,13 @@ async function renderNavAuth(user) {
   if (!user) {
     slot.innerHTML = `
       <a href="login.html" class="btn btn-ghost btn-sm">Log in</a>
-      <a href="login.html#signup" class="btn btn-primary btn-sm">Start Free</a>
+      <a href="login.html#signup" class="btn btn-primary btn-sm">Get Started</a>
     `;
     renderMobileAuthLinks([
       { href: "login.html", label: "Log in" },
-      { href: "login.html#signup", label: "Start Free" }
+      { href: "login.html#signup", label: "Get Started" }
     ]);
+    renderTabBar(null);
     return;
   }
   const admin = isAdminEmail(user.email);
@@ -93,7 +94,7 @@ async function renderNavAuth(user) {
   } catch (e) { /* fine — falls back to auth-only name */ }
 
   slot.innerHTML = `
-    <a href="dashboard.html" class="btn btn-outline btn-sm">My Program</a>
+    <a href="dashboard.html" class="btn btn-outline btn-sm">My Learning</a>
     ${admin ? '<a href="admin.html" class="btn btn-ghost btn-sm">Admin</a>' : ""}
     <a href="profile.html" class="user-chip" style="text-decoration:none;">
       ${avatarHtml(name, photoURL, "avatar-nav")}
@@ -104,11 +105,37 @@ async function renderNavAuth(user) {
   const btn = document.getElementById("__logoutBtn");
   if (btn) btn.addEventListener("click", handleLogout);
   renderMobileAuthLinks([
-    { href: "dashboard.html", label: "My Program" },
+    { href: "dashboard.html", label: "My Learning" },
     ...(admin ? [{ href: "admin.html", label: "Admin" }] : []),
     { href: "profile.html", label: "My Profile" },
     { label: "Log out", logout: true }
   ]);
+  renderTabBar(user);
+}
+
+// App-style bottom tab bar for signed-in members on phones (CSS shows it ≤760px).
+function renderTabBar(user) {
+  let bar = document.querySelector(".tabbar");
+  if (!user) {
+    if (bar) bar.remove();
+    document.body.classList.remove("has-tabbar");
+    return;
+  }
+  if (!bar) {
+    bar = document.createElement("nav");
+    bar.className = "tabbar";
+    bar.setAttribute("aria-label", "App");
+    document.body.appendChild(bar);
+  }
+  const page = location.pathname.split("/").pop() || "index.html";
+  const tabs = [
+    { href: "dashboard.html", icon: "bi-house-heart-fill", label: "Learn", match: ["dashboard.html", "journey.html"] },
+    { href: "challenge.html", icon: "bi-stars", label: "21 Days", match: ["challenge.html"] },
+    { href: "expert.html", icon: "bi-camera-video-fill", label: "1:1", match: ["expert.html"] },
+    { href: "profile.html", icon: "bi-person-circle", label: "Profile", match: ["profile.html", "admin.html"] }
+  ];
+  bar.innerHTML = tabs.map(t => `<a href="${t.href}" class="${t.match.includes(page) ? "active" : ""}"><i class="bi ${t.icon}"></i>${t.label}</a>`).join("");
+  document.body.classList.add("has-tabbar");
 }
 if (slot) {
   watchAuth((user) => { renderNavAuth(user); });

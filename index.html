@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
 <title>ASTITVA — A Way of Living | Understand Yourself. Live Intentionally.</title>
 <meta name="description" content="ASTITVA is life education — helping you understand how you think, feel, connect, choose, and live. One idea, one reflection, one small action at a time.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕉️</text></svg>">
@@ -154,7 +155,7 @@
         <h3>The 21-Day Alignment Journey</h3>
         <p>One life. Twenty-one days. Real change. Four stages — Calm, Truth, Choice and Practice — bringing all four life areas together into one whole-life experience, designed around your real life, not an ideal one.</p>
         <p class="form-hint" id="seatsLabel" style="margin:0 0 10px;">Founding Cohort pricing available for a limited time</p>
-        <a href="login.html#signup-founding" class="feature-link" id="flagshipCta">Begin the 21-Day Journey <i class="bi bi-arrow-right"></i></a>
+        <a href="challenge.html" class="feature-link" id="flagshipCta">See the 21-Day Journey <i class="bi bi-arrow-right"></i></a>
       </div>
     </div>
   </div>
@@ -347,8 +348,7 @@
       const left = Math.max(total - taken, 0);
       const label = document.getElementById("seatsLabel");
       const cta = document.getElementById("flagshipCta");
-      if (label) label.textContent = `Founding price £${PRICING.founding.amount} (usually £${PRICING.standard.amount}) — ${left} of ${total} seats left`;
-      if (cta) cta.innerHTML = `Begin the 21-Day Journey — £${PRICING.founding.amount} <i class="bi bi-arrow-right"></i>`;
+      if (label) label.textContent = `Opens after your first 7-day journey · Founding price £${PRICING.founding.amount} (usually £${PRICING.standard.amount}) — ${left} of ${total} seats left`;
     } catch (e) {
       const label = document.getElementById("seatsLabel");
       if (label) label.textContent = "Founding Cohort pricing available for a limited time";

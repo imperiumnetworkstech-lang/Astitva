@@ -14,7 +14,17 @@ service cloud.firestore {
       allow list:   if isAdmin(); // needed for admin.html to list all members
       allow create: if request.auth != null && request.auth.uid == userId;
       allow update: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      allow delete: if isAdmin();
+      // Members can erase their own account (DPDP Act / UK GDPR right to erasure).
+      allow delete: if request.auth != null && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Free access an admin gives a friend, keyed by lower-case email. The friend
+    // can read only their own grant, and only with a verified email (Google
+    // sign-ins are verified) so nobody can claim it by typing that address.
+    match /grants/{email} {
+      allow get: if request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == email;
+      allow read, write: if isAdmin();
     }
 
     // Expert-session appointment requests, submitted from expert.html.
@@ -40,6 +50,8 @@ service cloud.firestore {
     match /testimonials/{testimonialId} {
       allow read: if true;
       allow write: if isAdmin();
+      // A member deleting their account also removes their own published quote.
+      allow delete: if request.auth != null && testimonialId.matches(request.auth.uid + '_day[0-9]+');
     }
 
     // Public counters (e.g. founding cohort seats taken). Readable by anyone

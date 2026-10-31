@@ -6,13 +6,16 @@ import {
   db, doc, collection, getDoc, setDoc, updateDoc, serverTimestamp, increment,
   isAdminEmail, PRICING, ZOOM_JOIN_URL, CALENDLY_URL
 } from "./firebase-config.js";
-import { watchAuth, ensureUserDoc } from "./auth.js";
+import { watchAuth, ensureUserDoc, ensureConsent } from "./auth.js";
+import { loadGrant, accessFor } from "./course-logic.js";
 import { toast } from "./main.js";
 import { openCheckout } from "./payment.js";
 import { LIFE_AREAS } from "./journeys-data.js";
 
 const $ = (id) => document.getElementById(id);
 let currentUser = null, userData = null, isAdmin = false;
+// Admins and anyone with a 1:1 grant book without paying.
+let freeSession = false;
 
 const TIME_SLOTS = [
   { value: "09:00", label: "9:00 AM" },
@@ -61,7 +64,9 @@ watchAuth(async (user) => {
   }
   currentUser = user;
   isAdmin = isAdminEmail(user.email);
-  await ensureUserDoc(user);
+  const snap = await ensureUserDoc(user);
+  await ensureConsent(user, snap.data());
+  freeSession = accessFor(user, await loadGrant(user)).freeExpert;
   await reloadUser();
   await render();
   $("pageLoader").style.display = "none";
@@ -73,13 +78,14 @@ async function reloadUser() {
 }
 
 function renderLoggedOut() {
-  const msg = `
-    <div class="gate-card" style="margin:0;padding:26px;">
-      <p style="margin:0;">Log in to access live sessions.</p>
-      <a href="login.html" class="btn btn-primary btn-sm" style="margin-top:14px;">Log In</a>
-    </div>`;
-  $("cohortCallBody").innerHTML = msg;
-  $("expertSessionBody").innerHTML = msg;
+  $("cohortCallBody").innerHTML = `<p class="form-hint">For members of the 21-Day Alignment Journey.</p>`;
+  $("expertSessionBody").innerHTML = `
+    <ul class="consent-list" style="margin:6px 0 16px;">
+      <li><i class="bi bi-gift-fill"></i><span><strong>Free 30-minute taster</strong> for the first ${PRICING.freeTaster.seatsTotal} founding members</span></li>
+      <li><i class="bi bi-camera-video-fill"></i><span><strong>Full 60-minute session</strong> — £${PRICING.expertSession.amount}</span></li>
+      <li><i class="bi bi-laptop"></i><span>Joins right here on the site — no app to install</span></li>
+    </ul>
+    <a href="login.html#signup" class="btn btn-primary btn-block">Sign in to book</a>`;
 }
 
 async function render() {
@@ -101,8 +107,8 @@ function renderCohortCall() {
     });
   } else {
     $("cohortCallBody").innerHTML = `
-      <p class="form-hint">Weekly calls are for members of the 21-Day Challenge.</p>
-      <a href="dashboard.html" class="btn btn-outline btn-block">Unlock the 21-Day Challenge</a>
+      <p class="form-hint">Weekly calls are for members of the 21-Day Alignment Journey.</p>
+      <a href="challenge.html" class="btn btn-outline btn-block">See the 21-Day Alignment Journey</a>
     `;
   }
 }
@@ -134,7 +140,7 @@ let sessionType = "standard"; // "standard" | "taster" — which card is selecte
 async function renderBookingForm(previousBooking) {
   const tasterTaken = await getTasterSeatsTaken();
   const tasterSeatsLeft = Math.max(PRICING.freeTaster.seatsTotal - tasterTaken, 0);
-  const tasterAvailable = tasterSeatsLeft > 0 && !userData.usedFreeTaster && !isAdmin;
+  const tasterAvailable = tasterSeatsLeft > 0 && !userData.usedFreeTaster && !freeSession;
   sessionType = tasterAvailable ? "taster" : "standard";
 
   $("expertSessionBody").innerHTML = `
@@ -146,19 +152,19 @@ async function renderBookingForm(previousBooking) {
         <input type="radio" name="sessionType" value="taster" checked style="width:auto;">
         <span><strong>Free Taster — 30 min</strong><br><span class="form-hint">${tasterSeatsLeft} of ${PRICING.freeTaster.seatsTotal} founding spots left · one area of your choice</span></span>
       </label>` : `
-      <div style="border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:14px;opacity:.55;">
+      ${freeSession ? "" : `<div style="border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:14px;opacity:.55;">
         <strong>Free Taster — 30 min</strong><br><span class="form-hint">${userData.usedFreeTaster ? "You've already used your free taster session." : "All founding taster spots have been claimed."}</span>
-      </div>`}
+      </div>`}`}
       <label class="session-type-opt" style="display:flex;align-items:center;gap:12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:14px;cursor:pointer;">
         <input type="radio" name="sessionType" value="standard" ${tasterAvailable ? "" : "checked"} style="width:auto;">
-        <span><strong>Full Session — 60 min</strong><br><span class="form-hint">£${PRICING.expertSession.amount} · a deeper, focused conversation with Murti</span></span>
+        <span><strong>Full Session — 60 min</strong><br><span class="form-hint">${freeSession ? "Free for you" : `£${PRICING.expertSession.amount}`} · a deeper, focused conversation with Murti</span></span>
       </label>
     </div>
 
     <form id="bookingForm">
       <div class="form-group">
         <label for="bkName">Your name</label>
-        <input type="text" id="bkName" required value="${escapeHtml(currentUser.displayName || "")}">
+        <input type="text" id="bkName" required autocomplete="name" value="${escapeHtml(userData.displayName || currentUser.displayName || "")}">
       </div>
       <div class="form-group">
         <label for="bkEmail">Email</label>
@@ -166,7 +172,7 @@ async function renderBookingForm(previousBooking) {
       </div>
       <div class="form-group">
         <label for="bkPhone">Phone number</label>
-        <input type="tel" id="bkPhone" required placeholder="e.g. 07123 456789">
+        <input type="tel" id="bkPhone" required autocomplete="tel" placeholder="e.g. 07123 456789" value="${escapeHtml(userData.phone || "")}">
       </div>
       <div id="areaFieldWrap" class="form-group" style="display:${sessionType === "taster" ? "block" : "none"};">
         <label for="bkArea">Which area would you like to focus on?</label>
@@ -211,7 +217,7 @@ async function renderBookingForm(previousBooking) {
 }
 
 function submitLabel() {
-  if (isAdmin) return "Confirm Appointment — Admin (Free)";
+  if (freeSession) return "Request My Session — Free";
   if (sessionType === "taster") return "Claim My Free Taster Session";
   return `Request Appointment — then Pay £${PRICING.expertSession.amount}`;
 }
@@ -221,7 +227,7 @@ async function handleBookingSubmit(e) {
   const name = $("bkName").value.trim();
   const phone = $("bkPhone").value.trim();
   const message = $("bkMessage").value.trim();
-  const isTaster = sessionType === "taster" && !isAdmin;
+  const isTaster = sessionType === "taster" && !freeSession;
 
   let area = "", date = "", time = "";
   if (isTaster) {
@@ -248,8 +254,10 @@ async function handleBookingSubmit(e) {
     preferredDate: date,
     preferredTime: time,
     message,
-    status: (isAdmin || isTaster) ? "confirmed" : "pending_payment",
-    paid: !!(isAdmin || isTaster),
+    // Free requests (taster / gifted) wait for Murti to confirm a time, like paid ones.
+    status: isAdmin ? "confirmed" : ((freeSession || isTaster) ? "paid" : "pending_payment"),
+    paid: !!(freeSession || isTaster),
+    free: !!(freeSession || isTaster),
     createdAt: serverTimestamp()
   };
 
@@ -257,7 +265,7 @@ async function handleBookingSubmit(e) {
     await setDoc(ref, bookingData);
     await updateDoc(doc(db, "users", currentUser.uid), {
       expertBookingId: ref.id,
-      ...((isAdmin || isTaster) ? { expertSessionPaid: true, expertSessionAt: serverTimestamp() } : {}),
+      ...((freeSession || isTaster) ? { expertSessionPaid: true, expertSessionAt: serverTimestamp() } : {}),
       ...(isTaster ? { usedFreeTaster: true } : {})
     });
     if (isTaster) {
@@ -265,13 +273,13 @@ async function handleBookingSubmit(e) {
     }
     await reloadUser();
 
-    if (isAdmin) {
-      toast("Appointment confirmed — admin free access.", "success");
+    if (freeSession) {
+      toast(isAdmin ? "Appointment confirmed — admin free access." : "Request sent — Murti will email you to confirm a time.", "success");
       await render();
       return;
     }
     if (isTaster) {
-      toast("Your free taster session is confirmed — Murti will email you to arrange a time.", "success");
+      toast("Your free taster is booked — Murti will email you to arrange a time.", "success");
       await render();
       return;
     }
@@ -307,16 +315,24 @@ async function handleBookingSubmit(e) {
 
 function renderBookingStatus(booking) {
   const status = STATUS_LABEL[booking.status] || { text: booking.status, cls: "badge-lock" };
-  const canJoin = booking.status === "paid" || booking.status === "confirmed";
+  // Join only once Murti has confirmed a time; "paid" = request sent, waiting for that.
+  const canJoin = booking.status === "confirmed";
+  const calendlyReady = CALENDLY_URL && !CALENDLY_URL.includes("YOUR-HANDLE");
   const isTaster = booking.type === "taster";
   const areaObj = isTaster ? LIFE_AREAS.find(a => a.slug === booking.area) : null;
 
   let actionHtml = "";
   if (booking.status === "pending_payment") {
-    actionHtml = `<button class="btn btn-gold btn-block" id="payNowBtn" type="button">Complete Payment — £${PRICING.expertSession.amount}</button>`;
+    actionHtml = `
+      <button class="btn btn-gold btn-block" id="payNowBtn" type="button">Complete Payment — £${PRICING.expertSession.amount}</button>
+      <button class="btn btn-ghost btn-block" id="cancelBookingBtn" type="button" style="margin-top:8px;">Cancel this request</button>`;
+  } else if (booking.status === "paid") {
+    actionHtml = `
+      <div class="callout" style="margin-bottom:12px;"><p>Murti will email <strong>${escapeHtml(booking.email)}</strong> to confirm your time. The "Join" button appears here once it's confirmed.</p></div>
+      ${calendlyReady ? `<a href="${CALENDLY_URL}" target="_blank" rel="noopener" class="btn btn-outline btn-block">Pick a time now</a>` : ""}`;
   } else if (canJoin) {
     actionHtml = `
-      <a href="${CALENDLY_URL}" target="_blank" rel="noopener" class="btn btn-outline btn-block" style="margin-bottom:12px;">${isTaster ? "Pick a Time" : "Adjust My Time Slot"}</a>
+      ${calendlyReady ? `<a href="${CALENDLY_URL}" target="_blank" rel="noopener" class="btn btn-outline btn-block" style="margin-bottom:12px;">Change my time</a>` : ""}
       <button class="btn btn-primary btn-block" id="joinExpertBtn" type="button">Join Your Session</button>
       <div id="expertZoomWrap" style="margin-top:18px;"></div>
     `;
@@ -356,6 +372,20 @@ function renderBookingStatus(booking) {
           await render();
         }
       });
+    });
+  }
+  const cancelBtn = $("cancelBookingBtn");
+  if (cancelBtn) {
+    cancelBtn.addEventListener("click", async () => {
+      cancelBtn.disabled = true;
+      try {
+        await updateDoc(doc(db, "bookings", booking.id), { status: "cancelled" });
+        toast("Request cancelled.", "success");
+        await render();
+      } catch (e) {
+        toast("Couldn't cancel — please try again.", "error");
+        cancelBtn.disabled = false;
+      }
     });
   }
   const joinBtn = $("joinExpertBtn");

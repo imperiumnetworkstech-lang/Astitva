@@ -60,12 +60,34 @@
     </div>
 
     <div id="adminContent" style="display:none;">
+      <h2 style="font-size:1.4rem;">Free access for friends</h2>
+      <p style="max-width:640px;">Enter their email and choose what's free. When they sign in with that email (Google is easiest), it's already unlocked — no payment screens. They still go one module a day, and 7 days before 21 unless you tick the last box.</p>
+      <div class="card" style="margin-bottom:18px;">
+        <form id="grantForm">
+          <div class="form-group"><label for="grEmail">Their email</label><input type="email" id="grEmail" required inputmode="email" placeholder="friend@gmail.com"></div>
+          <div class="grant-options">
+            <label class="consent-check"><input type="checkbox" id="grJourneys" checked><span>7-day journeys free</span></label>
+            <label class="consent-check"><input type="checkbox" id="grChallenge" checked><span>21-Day Alignment Journey free</span></label>
+            <label class="consent-check"><input type="checkbox" id="grExpert"><span>1:1 sessions with Murti free</span></label>
+            <label class="consent-check"><input type="checkbox" id="grSkip"><span>Open the 21 days without finishing a 7-day journey first</span></label>
+          </div>
+          <div class="form-group"><label for="grNote">Note <span class="form-hint">(only you see this)</span></label><input type="text" id="grNote" placeholder="e.g. Priya — friend, pilot tester"></div>
+          <button type="submit" class="btn btn-primary" id="grSubmit">Give free access</button>
+        </form>
+      </div>
+      <div style="overflow-x:auto;margin-bottom:50px;">
+        <table class="table">
+          <thead><tr><th>Email</th><th>Free</th><th>Note</th><th>Added</th><th></th></tr></thead>
+          <tbody id="grantsTableBody"></tbody>
+        </table>
+      </div>
+
       <h2 style="font-size:1.4rem;">Members</h2>
       <div style="overflow-x:auto;margin-bottom:50px;">
         <table class="table" id="usersTable">
           <thead>
             <tr>
-              <th>Name</th><th>Email</th><th>Role</th><th>Journeys Bought</th><th>Journeys Done</th><th>Enrolled</th><th>Alignment Days</th><th>Joined</th>
+              <th>Name</th><th>Email</th><th>Role</th><th>Streak</th><th>Journeys Bought</th><th>Journeys Done</th><th>Enrolled</th><th>Alignment Days</th><th>Joined</th>
             </tr>
           </thead>
           <tbody id="usersTableBody"></tbody>

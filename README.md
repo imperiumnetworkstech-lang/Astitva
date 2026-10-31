@@ -1,9 +1,19 @@
 # ASTITVA — London Pilot Website
 
-A full site for the ASTITVA 21-Day Alignment Challenge: free 7-day reset → satisfaction
-check → paid 21-day challenge (4 stages, one real day at a time) → optional 1:1 expert
-session over embedded Zoom. Built with plain HTML/CSS/JS + Firebase (Auth + Firestore),
-Razorpay for payments.
+A mobile-first course portal for ASTITVA. After signing in (Google in one tap, or email),
+members see **My Learning** with two courses:
+
+1. **7-Day Journey** — pick one of 17 journeys (£47 each). Starting-point check-in, then
+   7 modules, then a closing reflection.
+2. **21-Day Alignment Journey** — unlocks once any 7-day journey is complete, then needs
+   payment (£47 founding / £147 standard). 21 modules in 4 stages.
+
+Every module is one day: Understand → Reflect → Practise (guided breathing / timer /
+journalling tool) → Act → Notice. **One module per day**: the next opens at local midnight
+after the previous one is done. Completing a module keeps a **daily streak**, shown on My
+Learning and the profile. Optional 1:1 sessions with Murti over embedded Zoom.
+
+Built with plain HTML/CSS/JS + Firebase (Auth + Firestore), Razorpay for payments.
 
 ## 1. Run it locally
 
@@ -30,7 +40,13 @@ Your Firebase project (`astitva-f4ace`) is already wired into
    - Easiest: Firebase Console → Firestore → Rules tab → paste the file's contents → Publish.
    - Or via CLI: `firebase deploy --only firestore:rules` (requires `firebase init` once).
 4. **Authorized domains** (Authentication → Settings) — add your real domain once you deploy
-   (localhost is allowed by default).
+   (localhost is allowed by default). Without this, **Continue with Google** fails on the live site.
+5. Google sign-in is free on the Spark plan. On phones the site tries a popup first and falls
+   back to a full-page redirect if the popup is blocked. Inside the Instagram/Facebook app
+   browser Google blocks sign-in, so the login page tells people to open it in Chrome/Safari.
+6. *Optional — Google One Tap* ("Continue as Priya" card, no popup): copy the **Web client ID**
+   from Authentication → Sign-in method → Google → Web SDK configuration into
+   `GOOGLE_ONE_TAP_CLIENT_ID` in `js/firebase-config.js`. Leave it empty to keep it off.
 
 ## 3. Add your Razorpay key
 
@@ -69,10 +85,18 @@ their 1:1 session.
 
 Anyone whose email is in `ADMIN_EMAILS` (in `js/firebase-config.js`, currently
 `avanteiapvtltd@gmail.com`) automatically gets:
-- every day of both programs unlocked immediately, no payment needed
-- access to `/admin.html`, showing all members, seat counts, and testimonials
+- every module of both courses open immediately, no payment needed (for previewing)
+- access to `/admin.html`, showing all members, streaks, bookings, testimonials and free access
 
 Add more admin emails to that array (and to the matching list in `firestore.rules`) as needed.
+
+### Free access for friends
+
+In `admin.html` → **Free access for friends**, enter an email and tick what's free: 7-day
+journeys, the 21-day course, 1:1 sessions, and optionally "open the 21 days without finishing
+a 7-day journey first". This writes `grants/{email}`. When that person signs in with that
+email (it must be verified, so Google is easiest), the payment steps are skipped. They still
+go one module per day. **Revoke** removes the grant; anything they already started stays open.
 
 ## 5a. Homepage testimonials
 
@@ -103,9 +127,23 @@ The homepage deliberately shows no pricing table — price only appears once som
 actual purchase point (a journey's overview screen, the 21-Day CTA button, or the expert booking
 form), per the "build curiosity, not a storefront" direction.
 
+## 5c. Privacy — UK GDPR and India's DPDP Act 2023
+
+- **Consent:** the first time anyone signs in (and whenever `CONSENT_VERSION` in
+  `js/firebase-config.js` changes) a short notice asks them to agree and confirm they're 18+.
+  It's recorded on their user doc as `consent`. Declining signs them out.
+- **Rights, self-service** in Profile → *Your data & privacy*: **Download my data** (JSON),
+  edit details (correction), **Nominate someone**, and **Delete my account** (withdraws consent
+  and erases the profile, progress, reflections and any published testimonial; booking payment
+  records are kept with name/contact removed).
+- **Privacy Notice** (`privacy.html`) names the Data Fiduciary, the Grievance Officer contact,
+  response times and the Data Protection Board of India. Check the company name and the
+  Grievance Officer email are right before launch.
+
 ## 6. Profile photos
 
-`profile.html` lets a member upload a photo and edit their name/phone/city/about.
+Google sign-ins start with their Google profile photo and name automatically.
+`profile.html` lets a member replace the photo and edit their name/phone/city/about.
 Photos are **resized and compressed client-side to a small JPEG (~320×320) and stored
 as a data URL directly on the Firestore user doc** — deliberately avoiding Firebase
 Storage, since Cloud Storage now requires upgrading the project to the Blaze
@@ -123,17 +161,22 @@ Hosting, Netlify, GitHub Pages) pick up a root-level `404.html` the same way.
 ## 8. File map
 
 ```
-index.html         Landing page — positioning, USP, pricing, FAQ
-login.html          Sign up / log in (email+password and Google)
-dashboard.html + js/dashboard.js   The app: day-gated program, quizzes, enrollment
-expert.html + js/expert.js         Weekly cohort call + paid 1:1 Zoom sessions
-profile.html + js/profile.js       Edit name/phone/city/about + photo upload
-journeys.html        4 life areas x 17 journeys (informational)
-privacy.html / terms.html          UK-compliant legal pages
-admin.html + js/admin.js           Admin-only member, booking & testimonial overview
+index.html         Landing page — positioning, ways in, FAQ
+login.html          Sign in — Continue with Google first, email underneath
+dashboard.html + js/dashboard.js   My Learning: streak, today's module, the two courses, journey picker
+journey.html + js/journey.js       A 7-day journey: preview/buy, check-in, 7 modules, completion
+challenge.html + js/challenge.js   The 21-day course: locked -> pay -> 21 modules in 4 stages
+js/module-player.js     One module, step by step, with breathing / timer / journal tools
+js/course-logic.js      Shared rules: one module a day, streaks, unlock order, free-access grants
+expert.html + js/expert.js         Weekly cohort call + 1:1 sessions with Murti
+profile.html + js/profile.js       Photo, streak + activity, details, data download/delete
+journeys.html        4 life areas x 17 journeys (public)
+privacy.html / terms.html          Privacy Notice (UK GDPR + DPDP Act) and Terms
+admin.html + js/admin.js           Admin: free access, members, bookings, testimonials
 404.html              Branded not-found page
 js/firebase-config.js  All API keys / IDs live here
-js/program-data.js     All 28 days of content (7 free + 21 challenge)
+js/journeys-data.js    17 journeys x 7 modules, check-ins, recommendations
+js/program-data.js     The 21-day course content (FREE_RESET is unused legacy content)
 js/payment.js           Razorpay wrapper with built-in test mode
 firestore.rules         Security rules — deploy these before going live
 vercel.json              Zero-config static hosting settings for Vercel
