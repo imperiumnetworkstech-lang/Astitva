@@ -1,5 +1,5 @@
 // ===================== Admin dashboard =====================
-import { db, doc, getDoc, updateDoc, serverTimestamp, collection, getDocs, query, orderBy, isAdminEmail, PRICING } from "./firebase-config.js";
+import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, collection, getDocs, query, orderBy, isAdminEmail, PRICING } from "./firebase-config.js";
 import { watchAuth } from "./auth.js";
 import { toast } from "./main.js";
 import { LIFE_AREAS } from "./journeys-data.js";
@@ -46,11 +46,13 @@ watchAuth(async (user) => {
 });
 
 async function loadAdmin() {
-  const [usersSnap, seatsSnap, tasterSnap, bookingsSnap] = await Promise.all([
+  const [usersSnap, seatsSnap, tasterSnap, bookingsSnap, publishedSnap] = await Promise.all([
     getDocs(query(collection(db, "users"), orderBy("createdAt", "desc"))).catch(() => getDocs(collection(db, "users"))),
     getDoc(doc(db, "meta", "foundingCohort")),
     getDoc(doc(db, "meta", "freeTaster")),
-    getDocs(query(collection(db, "bookings"), orderBy("createdAt", "desc"))).catch(() => getDocs(collection(db, "bookings")))
+    getDocs(query(collection(db, "bookings"), orderBy("createdAt", "desc"))).catch(() => getDocs(collection(db, "bookings"))),
+    // Fails until the testimonials rule in firestore.rules is published — don't let that break the page.
+    getDocs(collection(db, "testimonials")).catch(() => null)
   ]);
 
   const users = [];
@@ -97,8 +99,10 @@ async function loadAdmin() {
 
   const testimonials = [];
   users.forEach(u => {
-    (u.testimonials || []).forEach(t => testimonials.push({ ...t, email: u.email, displayName: u.displayName }));
+    (u.testimonials || []).forEach(t => testimonials.push({ ...t, uid: u.id, email: u.email, displayName: u.displayName }));
   });
+  const publishedIds = new Set();
+  if (publishedSnap) publishedSnap.forEach(d => publishedIds.add(d.id));
 
   $("testimonialsGrid").innerHTML = testimonials.length
     ? testimonials.map(t => `
@@ -112,8 +116,51 @@ async function loadAdmin() {
             <div class="who-meta">Day ${t.day} · ${t.shareOk ? "OK to publish" : "Private — internal only"}</div>
           </div>
         </div>
+        ${t.shareOk ? (() => {
+          const published = publishedIds.has(testimonialId(t));
+          return `
+          <div style="margin-top:14px;">
+            ${published ? `<span class="badge badge-success" style="margin-right:8px;">On homepage</span>` : ""}
+            <button class="btn btn-sm ${published ? "btn-ghost" : "btn-outline"} tm-publish-btn" type="button"
+              data-uid="${escapeHtml(t.uid)}" data-day="${escapeHtml(t.day)}" data-published="${published}">
+              ${published ? "Remove from Homepage" : "Publish to Homepage"}
+            </button>
+          </div>`;
+        })() : ""}
       </div>`).join("")
     : `<div class="testimonial-empty" style="grid-column:1/-1;">No testimonials submitted yet.</div>`;
+
+  document.querySelectorAll(".tm-publish-btn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const t = testimonials.find(x => x.uid === btn.dataset.uid && String(x.day) === btn.dataset.day);
+      if (!t) return;
+      btn.disabled = true;
+      try {
+        if (btn.dataset.published === "true") {
+          await deleteDoc(doc(db, "testimonials", testimonialId(t)));
+          toast("Removed from the homepage.", "success");
+        } else {
+          // First name only — that's what the member agreed to on Day 21.
+          await setDoc(doc(db, "testimonials", testimonialId(t)), {
+            text: t.text,
+            name: (t.name || t.displayName || "").trim().split(" ")[0] || "A founding member",
+            day: t.day,
+            publishedAt: serverTimestamp()
+          });
+          toast("Published to the homepage.", "success");
+        }
+        await loadAdmin();
+      } catch (e) {
+        toast("Couldn't update the homepage — have the latest firestore.rules been published?", "error");
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+// One public doc per member testimonial, so publishing twice just overwrites.
+function testimonialId(t) {
+  return `${t.uid}_day${t.day}`;
 }
 
 function renderBookings(bookings) {

@@ -74,6 +74,21 @@ Anyone whose email is in `ADMIN_EMAILS` (in `js/firebase-config.js`, currently
 
 Add more admin emails to that array (and to the matching list in `firestore.rules`) as needed.
 
+## 5a. Homepage testimonials
+
+On Day 21 of the 21-Day Alignment Journey, members write a closing reflection and can tick
+"You may share this (first name only)". Nothing goes public automatically:
+
+1. The reflection is saved on the member's own `users/{uid}` doc.
+2. In `admin.html` → **Testimonials**, each shareable one has a **Publish to Homepage** button.
+   Publishing copies the text and the member's first name into the public `testimonials`
+   collection; **Remove from Homepage** deletes it again.
+3. The homepage shows the six most recently published. With none published it shows the
+   "Yours could be here" placeholder.
+
+This needs the `testimonials` rule from [firestore.rules](firestore.rules), so re-publish the
+rules (see section 2) after pulling this change.
+
 ## 5b. Pricing model
 
 All prices live in `PRICING` in `js/firebase-config.js`:

@@ -18,12 +18,14 @@ import {
   getDoc,
   setDoc,
   updateDoc,
+  deleteDoc,
   serverTimestamp,
   Timestamp,
   collection,
   getDocs,
   query,
   orderBy,
+  limit,
   increment,
   arrayUnion
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
@@ -54,12 +56,14 @@ export {
   getDoc,
   setDoc,
   updateDoc,
+  deleteDoc,
   serverTimestamp,
   Timestamp,
   collection,
   getDocs,
   query,
   orderBy,
+  limit,
   increment,
   arrayUnion
 };

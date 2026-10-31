@@ -34,6 +34,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Testimonials published on the homepage. Members only ever write their
+    // testimonial to their own users/{uid} doc (with a shareOk flag); an admin
+    // reviews it in admin.html and copies approved ones here, first name only.
+    match /testimonials/{testimonialId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Public counters (e.g. founding cohort seats taken). Readable by anyone
     // so the seat counter can show on the public pricing page.
     match /meta/{docId} {

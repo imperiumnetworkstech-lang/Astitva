@@ -308,7 +308,37 @@
 
 <script type="module" src="js/main.js"></script>
 <script type="module">
-  import { db, doc, getDoc, PRICING } from "./js/firebase-config.js";
+  import { db, doc, getDoc, collection, getDocs, query, orderBy, limit, PRICING } from "./js/firebase-config.js";
+
+  function escapeHtml(str) {
+    const d = document.createElement("div");
+    d.textContent = str == null ? "" : String(str);
+    return d.innerHTML;
+  }
+
+  // Testimonials an admin has published from admin.html. With none (or if the
+  // read fails), the "Yours could be here" placeholder already in the markup stays.
+  (async () => {
+    try {
+      const snap = await getDocs(query(collection(db, "testimonials"), orderBy("publishedAt", "desc"), limit(6)));
+      if (snap.empty) return;
+      const items = [];
+      snap.forEach(d => items.push(d.data()));
+      document.getElementById("testimonialGrid").innerHTML = items.map(t => `
+        <div class="testimonial">
+          <i class="bi bi-quote" style="font-size:1.8rem;color:var(--terracotta);line-height:1;"></i>
+          <p>${escapeHtml(t.text)}</p>
+          <div class="who">
+            <div class="avatar">${escapeHtml((t.name || "?").charAt(0).toUpperCase())}</div>
+            <div>
+              <div class="who-name">${escapeHtml(t.name)}</div>
+              <div class="who-meta">Completed the 21-Day Alignment Journey</div>
+            </div>
+          </div>
+        </div>`).join("");
+    } catch (e) { /* keep the placeholder */ }
+  })();
+
   (async () => {
     try {
       const snap = await getDoc(doc(db, "meta", "foundingCohort"));
