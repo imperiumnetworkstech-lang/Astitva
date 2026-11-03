@@ -167,6 +167,10 @@ dashboard.html + js/dashboard.js   My Learning: streak, today's module, the two 
 journey.html + js/journey.js       A 7-day journey: preview/buy, check-in, 7 modules, completion
 challenge.html + js/challenge.js   The 21-day course: locked -> pay -> 21 modules in 4 stages
 js/module-player.js     One module, step by step, with breathing / timer / journal tools
+js/activities-data.js   The 7-day activities: one per life area per day (Self, Relationships,
+                        Purpose, Living), shown as the module's Activity step
+js/activity.js          Draws each activity part (circles, choices, now-vs-want tables,
+                        tear-it-up page, thought detective, gratitude chest, …)
 js/course-logic.js      Shared rules: one module a day, streaks, unlock order, free-access grants
 expert.html + js/expert.js         Weekly cohort call + 1:1 sessions with Murti
 profile.html + js/profile.js       Photo, streak + activity, details, data download/delete

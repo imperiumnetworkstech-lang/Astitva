@@ -256,7 +256,12 @@ export async function deleteMyAccount(user, password) {
       });
     } catch (e) { /* booking may already be gone */ }
   }
-  try { await deleteDoc(doc(db, "testimonials", `${user.uid}_day21`)); } catch (e) { /* none published */ }
+  // Published quotes use the id format admin.js testimonialId() builds.
+  const quoteIds = new Set([`${user.uid}_day21`]);
+  (data.testimonials || []).forEach(t => quoteIds.add(`${user.uid}_day${t.day}${t.journey ? "_" + t.journey : ""}`));
+  for (const id of quoteIds) {
+    try { await deleteDoc(doc(db, "testimonials", id)); } catch (e) { /* not published */ }
+  }
   await deleteDoc(ref);
   try {
     Object.keys(localStorage).filter(k => k.startsWith("astitva_")).forEach(k => localStorage.removeItem(k));

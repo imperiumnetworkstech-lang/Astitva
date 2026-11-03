@@ -50,7 +50,7 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
       // A member deleting their account also removes their own published quote.
-      allow delete: if request.auth != null && testimonialId.matches(request.auth.uid + '_day[0-9]+');
+      allow delete: if request.auth != null && testimonialId.matches(request.auth.uid + '_day[0-9]+(_[a-z0-9-]+)?');
     }
 
     // Public counters (e.g. founding cohort seats taken). Readable by anyone

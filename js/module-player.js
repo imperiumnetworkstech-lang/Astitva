@@ -1,14 +1,21 @@
 // ===================== Module player =====================
 // One module = one day. Shown one step per screen (comfortable on a phone):
-//   Understand -> Reflect -> Practise (guided tool) -> Act -> Notice -> complete.
+//   Understand -> Reflect -> Practise (guided tool) -> Activity -> Act -> Notice -> complete.
+// The Activity step (7-day journeys, js/activities-data.js) is itself a short
+// sequence of screens — Next/Back move through its parts before leaving it — and
+// its 24-hour challenge becomes the Act step. The next day opens by asking how
+// yesterday's challenge went.
 // Typed answers are kept as a draft in localStorage until the module is completed,
 // so closing the tab halfway loses nothing.
 //
 // module: {
 //   kicker, title,
 //   idea, reflect: [questions], practice: "text" | null, action,
-//   notice: { intro?, type: "options"|"scale"|"text"|"testimonial", question, options?, placeholder? }
+//   notice: { intro?, type: "options"|"scale"|"text"|"testimonial", question, options?, placeholder? },
+//   activity?: { title, icon, minutes, tagline, blocks: [...], challenge?: { title?, text, items?, fromKey? } },
+//   yesterday?: "text of yesterday's 24-hour challenge"
 // }
+import { renderBlock } from "./activity.js";
 
 function esc(str) {
   const d = document.createElement("div");
@@ -30,17 +37,21 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
     { key: "understand", label: "Understand", icon: "bi-lightbulb-fill" },
     { key: "reflect", label: "Reflect", icon: "bi-chat-square-heart-fill" },
     ...(m.practice ? [{ key: "practise", label: "Practise", icon: "bi-wind" }] : []),
+    ...(m.activity ? [{ key: "activity", label: "Activity", icon: m.activity.icon || "bi-stars" }] : []),
     { key: "act", label: "Act", icon: "bi-lightning-charge-fill" },
     { key: "notice", label: "Notice", icon: "bi-eye-fill" }
   ];
   let draft = {};
   try { draft = JSON.parse(localStorage.getItem(draftKey) || "{}") || {}; } catch (e) { draft = {}; }
   let index = Math.min(draft._step || 0, steps.length - 1);
+  // Position inside the Activity step: 0 = cover, 1..n = blocks.
+  const actScreens = m.activity ? m.activity.blocks.length + 1 : 0;
+  let sub = Math.min(draft._sub || 0, Math.max(0, actScreens - 1));
   let cleanups = [];
   let wakeLock = null;
 
   const saveDraft = () => {
-    try { localStorage.setItem(draftKey, JSON.stringify({ ...draft, _step: index })); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(draftKey, JSON.stringify({ ...draft, _step: index, _sub: sub })); } catch (e) { /* ignore */ }
   };
   const runCleanups = () => {
     cleanups.forEach(fn => { try { fn(); } catch (e) { /* ignore */ } });
@@ -89,13 +100,27 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
     });
     backBtn.style.visibility = index === 0 ? "hidden" : "visible";
     const last = index === steps.length - 1;
-    nextBtn.querySelector(".btn-label").textContent = last ? completeLabel : "Next";
+    const inActivity = step.key === "activity";
+    nextBtn.querySelector(".btn-label").textContent = last ? completeLabel
+      : (inActivity && sub === 0 ? "Begin activity" : (inActivity && sub < actScreens - 1 ? "Continue" : "Next"));
     nextBtn.querySelector("i").className = last ? "bi bi-check2-circle" : "bi bi-arrow-right";
 
     const head = `<div class="step-head"><span class="step-ico"><i class="bi ${step.icon}"></i></span><div><span class="step-count">Step ${index + 1} of ${steps.length}</span><h2>${step.label}</h2></div></div>`;
 
     if (step.key === "understand") {
-      body.innerHTML = `${head}<p class="step-idea">${esc(m.idea)}</p><p class="form-hint">Read it slowly. One idea is enough for today.</p>`;
+      body.innerHTML = `${m.yesterday ? `
+        <div class="yday">
+          <span class="today-label"><i class="bi bi-arrow-counterclockwise"></i> Yesterday's 24-hour challenge</span>
+          <p>${esc(m.yesterday)}</p>
+          <div class="chip-choices">${["I did it", "Partly", "Not yet"].map((o, i) => `
+            <input type="radio" name="pYday" id="py${i}" value="${o}" ${draft.yesterday === o ? "checked" : ""}><label for="py${i}">${o}</label>`).join("")}</div>
+          <p class="yday-reply form-hint"></p>
+        </div>` : ""}
+        ${head}<p class="step-idea">${esc(m.idea)}</p><p class="form-hint">Read it slowly. One idea is enough for today.</p>`;
+      const reply = { "I did it": "Wonderful. That's how change actually happens — one real day at a time.", "Partly": "Partly still counts. You moved.", "Not yet": "That's okay. Today is another chance to begin again." };
+      const showReply = () => { const r = body.querySelector(".yday-reply"); if (r) r.textContent = reply[draft.yesterday] || ""; };
+      body.querySelectorAll('input[name="pYday"]').forEach(r => r.addEventListener("change", () => { draft.yesterday = r.value; saveDraft(); showReply(); }));
+      showReply();
     }
     if (step.key === "reflect") {
       body.innerHTML = `${head}
@@ -113,12 +138,26 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
       bindInput(body.querySelector("#practiceDone"), "practiceDone");
       mountTool(body.querySelector(".tool"), toolFor(m.practice));
     }
+    if (step.key === "activity") {
+      renderActivity();
+    }
     if (step.key === "act") {
+      const ch = m.activity && m.activity.challenge;
+      let chosen = ch && ch.fromKey ? (draft.act || {})[ch.fromKey] : "";
+      if (Array.isArray(chosen)) chosen = chosen.join(" · ");
       body.innerHTML = `${head}
+        ${ch ? `
+          <div class="challenge-card">
+            <span class="today-label"><i class="bi bi-hourglass-split"></i> ${esc(ch.title || "Your 24-hour challenge")}</span>
+            <p>${esc(ch.text)}</p>
+            ${chosen ? `<p class="challenge-chosen"><i class="bi bi-pin-angle-fill"></i> You chose: <strong>${esc(chosen)}</strong></p>` : ""}
+            ${ch.items ? `<ul>${ch.items.map(it => `<li>${esc(it)}</li>`).join("")}</ul>` : ""}
+          </div>
+          <p class="mini-label">From today's lesson</p>` : ""}
         <div class="act-card"><i class="bi bi-lightning-charge-fill"></i><p>${esc(m.action)}</p></div>
         <div class="form-group"><label for="pCommit">Today I will… <span class="form-hint">(optional)</span></label>
           <input type="text" id="pCommit" placeholder="Your own version of the action"></div>
-        <label class="consent-check"><input type="checkbox" id="pActionOk"><span>I'll do this today</span></label>`;
+        <label class="consent-check"><input type="checkbox" id="pActionOk"><span>${ch ? "I accept today's challenge" : "I'll do this today"}</span></label>`;
       bindInput(body.querySelector("#pCommit"), "commitment");
       bindInput(body.querySelector("#pActionOk"), "actionCommitted");
     }
@@ -144,6 +183,37 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
     body.scrollTop = 0;
     const top = root.getBoundingClientRect().top + window.scrollY - 80;
     if (window.scrollY > top) window.scrollTo({ top, behavior: "smooth" });
+  }
+
+  // ---------------- Activity (one part per screen) ----------------
+  function renderActivity() {
+    const a = m.activity;
+    const dots = Array.from({ length: actScreens }, (_, i) => `<span class="${i < sub ? "done" : (i === sub ? "on" : "")}"></span>`).join("");
+    const top = `
+      <div class="act-head">
+        <span class="step-ico gold"><i class="bi ${a.icon || "bi-stars"}"></i></span>
+        <div><span class="step-count">Today's activity${sub ? ` · part ${sub} of ${actScreens - 1}` : ""}</span><strong>${esc(a.title)}</strong></div>
+      </div>
+      <div class="act-dots" aria-hidden="true">${dots}</div>`;
+    if (sub === 0) {
+      body.innerHTML = `${top}
+        <div class="act-cover">
+          <div class="act-cover-ico"><i class="bi ${a.icon || "bi-stars"}"></i></div>
+          <h2>${esc(a.title)}</h2>
+          <p>${esc(a.tagline || "")}</p>
+          <div class="act-cover-meta"><span><i class="bi bi-clock"></i> About ${a.minutes || 10} min</span><span><i class="bi bi-layers"></i> ${actScreens - 1} part${actScreens - 1 === 1 ? "" : "s"}</span><span><i class="bi bi-lock-fill"></i> Private</span></div>
+          <p class="form-hint">Find a quiet spot. There are no right answers — only honest ones.</p>
+        </div>`;
+      return;
+    }
+    body.innerHTML = `${top}<div class="act-block"></div>`;
+    renderBlock(body.querySelector(".act-block"), a.blocks[sub - 1], {
+      get: (k) => (draft.act || {})[k],
+      set: (k, v) => { draft.act = { ...(draft.act || {}), [k]: v }; saveDraft(); },
+      onCleanup: (fn) => cleanups.push(fn),
+      keepAwake,
+      buzz: () => { if (navigator.vibrate) navigator.vibrate(18); }
+    });
   }
 
   // ---------------- Guided tools ----------------
@@ -264,9 +334,24 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
   }
 
   // ---------------- Navigation ----------------
-  backBtn.addEventListener("click", () => { if (index > 0) { index--; saveDraft(); render(); } });
+  backBtn.addEventListener("click", () => {
+    if (steps[index].key === "activity" && sub > 0) { sub--; saveDraft(); render(); return; }
+    if (index > 0) {
+      index--;
+      if (steps[index].key === "activity") sub = actScreens - 1; // step back into the last part
+      saveDraft();
+      render();
+    }
+  });
   nextBtn.addEventListener("click", async () => {
-    if (index < steps.length - 1) { index++; saveDraft(); render(); return; }
+    if (steps[index].key === "activity" && sub < actScreens - 1) { sub++; saveDraft(); render(); return; }
+    if (index < steps.length - 1) {
+      index++;
+      if (steps[index].key === "activity") sub = 0;
+      saveDraft();
+      render();
+      return;
+    }
     const n = m.notice;
     if ((n.type === "options" || n.type === "scale") && !draft.notice) {
       window.astitvaToast && window.astitvaToast("Choose the option that feels closest — there's no wrong answer.", "error");
@@ -286,7 +371,11 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
       actionCommitted: !!draft.actionCommitted,
       notice: draft.notice || "",
       noticeText: (draft.noticeText || "").trim(),
-      shareOk: !!draft.shareOk
+      shareOk: !!draft.shareOk,
+      activity: draft.act || {},
+      activityTitle: m.activity ? m.activity.title : "",
+      challenge: m.activity && m.activity.challenge ? m.activity.challenge.text : "",
+      yesterday: draft.yesterday || ""
     };
     try {
       runCleanups();

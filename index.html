@@ -336,7 +336,7 @@
             <div class="avatar">${escapeHtml((t.name || "?").charAt(0).toUpperCase())}</div>
             <div>
               <div class="who-name">${escapeHtml(t.name)}</div>
-              <div class="who-meta">Completed the 21-Day Alignment Journey</div>
+              <div class="who-meta">${t.day === 7 && t.journeyTitle ? "Completed " + escapeHtml(t.journeyTitle) : "Completed the 21-Day Alignment Journey"}</div>
             </div>
           </div>
         </div>`).join("");

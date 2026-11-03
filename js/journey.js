@@ -1,12 +1,13 @@
 // ===================== 7-Day Journey course page =====================
 // overview (buy) -> starting-point check-in -> 7 modules, one per day -> reflection -> complete
-import { db, doc, getDoc, updateDoc, serverTimestamp, PRICING } from "./firebase-config.js";
+import { db, doc, getDoc, updateDoc, serverTimestamp, arrayUnion, PRICING } from "./firebase-config.js";
 import { watchAuth, ensureUserDoc, ensureConsent } from "./auth.js";
 import { toast } from "./main.js";
 import { getJourney, getArea, AREA_ASSESSMENTS, RECOMMENDATIONS, NOTICE_OPTIONS } from "./journeys-data.js";
 import { openCheckout } from "./payment.js";
 import { courseState, nextStreak, liveStreak, msUntilMidnight, loadGrant, accessFor, JOURNEY_MODULES } from "./course-logic.js";
 import { mountPlayer, celebrationHtml } from "./module-player.js";
+import { getActivity } from "./activities-data.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -285,6 +286,8 @@ function renderReview(n, entry) {
       <p class="step-idea">${escapeHtml(d.idea)}</p>
       ${reflections.length ? `<h4 class="mini-label">Your reflections</h4>${reflections.map(r => `<blockquote>${escapeHtml(r)}</blockquote>`).join("")}` : ""}
       ${entry.commitment ? `<h4 class="mini-label">You committed to</h4><p>${escapeHtml(entry.commitment)}</p>` : ""}
+      ${entry.activityTitle ? `<h4 class="mini-label">Activity</h4><p><i class="bi bi-check-circle-fill" style="color:var(--success);"></i> ${escapeHtml(entry.activityTitle)}</p>` : ""}
+      ${entry.challenge ? `<h4 class="mini-label">Your 24-hour challenge</h4><p>${escapeHtml(entry.challenge)}</p>` : ""}
       ${entry.notice ? `<h4 class="mini-label">You noticed</h4><p>${escapeHtml(entry.notice)}${entry.noticeText ? ` — ${escapeHtml(entry.noticeText)}` : ""}</p>` : ""}
     </div>`);
   $("backToCourse").addEventListener("click", render);
@@ -292,6 +295,9 @@ function renderReview(n, entry) {
 
 function startModule(n) {
   const d = journey.days[n - 1];
+  // Each life area has one activity per day (js/activities-data.js).
+  const activity = getActivity(journey.area, n);
+  const prevActivity = n > 1 ? getActivity(journey.area, n - 1) : null;
   $("journeyContainer").innerHTML = `<div id="playerRoot"></div>`;
   window.scrollTo({ top: 0 });
   mountPlayer($("playerRoot"), {
@@ -301,7 +307,9 @@ function startModule(n) {
     reflect: d.reflect,
     practice: d.practice,
     action: d.action,
-    notice: { type: "options", question: "How did today land?", options: NOTICE_OPTIONS }
+    notice: { type: "options", question: "How did today land?", options: NOTICE_OPTIONS },
+    activity,
+    yesterday: prevActivity && prevActivity.challenge ? prevActivity.challenge.text : ""
   }, {
     draftKey: `astitva_draft_${currentUser.uid}_${journey.slug}_${n}`,
     onExit: render,
@@ -310,7 +318,16 @@ function startModule(n) {
       const days = { ...(state.days || {}) };
       days[n] = { ...payload, completed: true, completedAt: new Date().toISOString() };
       const streak = nextStreak(userData.streak);
-      await saveJourneyField({ days }, { streak });
+      const extra = { streak };
+      // Day 7 "Share your experience": keep it as a testimonial the admin can choose to publish.
+      const share = payload.activity && payload.activity.share;
+      if (share && (share.text || "").trim()) {
+        extra.testimonials = arrayUnion({
+          day: 7, journey: journey.slug, journeyTitle: journey.title, text: share.text.trim(),
+          shareOk: !!share.shareOk, name: currentUser.displayName || ""
+        });
+      }
+      await saveJourneyField({ days }, extra);
       if (n === JOURNEY_MODULES) {
         toast("All seven days done. One last reflection.", "success");
         renderAssessment("post");

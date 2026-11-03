@@ -124,7 +124,7 @@ async function loadAdmin() {
           <div class="avatar">${escapeHtml((t.displayName || t.email || "?")[0].toUpperCase())}</div>
           <div>
             <div class="who-name">${escapeHtml(t.displayName || t.email)}</div>
-            <div class="who-meta">Day ${t.day} · ${t.shareOk ? "OK to publish" : "Private — internal only"}</div>
+            <div class="who-meta">${t.journeyTitle ? escapeHtml(t.journeyTitle) + " · " : ""}Day ${t.day} · ${t.shareOk ? "OK to publish" : "Private — internal only"}</div>
           </div>
         </div>
         ${t.shareOk ? (() => {
@@ -156,6 +156,7 @@ async function loadAdmin() {
             text: t.text,
             name: (t.name || t.displayName || "").trim().split(" ")[0] || "A founding member",
             day: t.day,
+            journeyTitle: t.journeyTitle || "",
             publishedAt: serverTimestamp()
           });
           toast("Published to the homepage.", "success");
@@ -171,7 +172,7 @@ async function loadAdmin() {
 
 // One public doc per member testimonial, so publishing twice just overwrites.
 function testimonialId(t) {
-  return `${t.uid}_day${t.day}`;
+  return `${t.uid}_day${t.day}${t.journey ? "_" + t.journey : ""}`;
 }
 
 function renderBookings(bookings) {
