@@ -1098,3 +1098,32 @@ blockquote{margin:0 0 10px;padding:12px 16px;border-left:3px solid var(--gold);b
 }
 /* `hidden` must win over component display rules (e.g. .btn{display:inline-flex}) */
 [hidden]{display:none !important;}
+
+/* I AM – The Power Within (js/affirmations.js) */
+.affirm-card{display:flex;align-items:center;gap:12px;margin-top:14px;padding:14px 16px;border-radius:var(--radius-lg);background:linear-gradient(160deg,#FFFCF4,#FBF1DC);border:1px solid rgba(201,149,47,.35);}
+.affirm-ico{width:44px;height:44px;flex-shrink:0;border-radius:14px;background:var(--grad-gold);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.25rem;}
+.affirm-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}
+.affirm-text .today-label{color:var(--gold-dark);font-size:.66rem;}
+.affirm-text strong{color:var(--ink);font-size:.98rem;line-height:1.25;}
+.affirm-meta{font-size:.76rem;color:var(--ink-soft);}
+.affirm-meta i{color:var(--success);}
+.affirm-overlay{position:fixed;inset:0;z-index:1500;display:flex;flex-direction:column;padding:16px 20px calc(20px + var(--safe-b));background:radial-gradient(circle at 50% 30%,#14686C 0%,#0A3237 70%);color:#F6F1E4;overflow-y:auto;}
+.affirm-close{position:absolute;top:14px;right:14px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:1rem;cursor:pointer;z-index:1;}
+.affirm-dots{display:flex;gap:5px;max-width:420px;width:100%;margin:15px auto 0;padding-right:52px;}
+.affirm-dots span{flex:1;height:3px;border-radius:99px;background:rgba(255,255,255,.2);transition:background .3s ease;}
+.affirm-dots span.on{background:#E2B656;}
+.affirm-stage{flex:1;display:flex;}
+.affirm-tap,.affirm-end{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;max-width:520px;margin:0 auto;padding:20px 0;animation:lineIn .6s ease both;}
+.affirm-tap{background:none;border:0;color:inherit;font-family:inherit;cursor:pointer;width:100%;}
+.affirm-tap:focus-visible{outline:none;}
+.affirm-kicker{font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#E9C77A;}
+.affirm-big{font-family:var(--serif);font-weight:700;font-size:clamp(2rem,8.5vw,3.2rem);line-height:1.2;color:#FFFDF7;}
+.affirm-big.gold{color:#F2C969;}
+.affirm-sub{font-size:1.02rem;line-height:1.5;color:#D7E3DF;}
+.affirm-spark{font-size:1.6rem;color:#E2B656;}
+.affirm-hint{margin-top:18px;font-size:.78rem;font-weight:600;color:rgba(246,241,228,.65);}
+.affirm-motto{font-family:var(--serif);font-size:1.15rem;color:#E9C77A;margin-bottom:10px;}
+.affirm-end .btn-ghost{color:#F6F1E4;}
+.affirm-end .btn-ghost:hover{background:rgba(255,255,255,.1);}
+@media (prefers-reduced-motion: reduce){.affirm-tap,.affirm-end{animation:none;}}
+.affirm-text .today-label{letter-spacing:.06em;}
