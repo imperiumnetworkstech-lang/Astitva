@@ -8,6 +8,7 @@ import { openCheckout } from "./payment.js";
 import { courseState, nextStreak, liveStreak, msUntilMidnight, loadGrant, accessFor, JOURNEY_MODULES } from "./course-logic.js";
 import { mountPlayer, celebrationHtml } from "./module-player.js";
 import { getActivity } from "./activities-data.js";
+import { affirmationStatus, recordAffirmations } from "./affirmations.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -309,7 +310,11 @@ function startModule(n) {
     action: d.action,
     notice: { type: "options", question: "How did today land?", options: NOTICE_OPTIONS },
     activity,
-    yesterday: prevActivity && prevActivity.challenge ? prevActivity.challenge.text : ""
+    yesterday: prevActivity && prevActivity.challenge ? prevActivity.challenge.text : "",
+    affirm: {
+      status: () => affirmationStatus(userData),
+      onSaid: () => recordAffirmations(currentUser.uid, userData)
+    }
   }, {
     draftKey: `astitva_draft_${currentUser.uid}_${journey.slug}_${n}`,
     onExit: render,

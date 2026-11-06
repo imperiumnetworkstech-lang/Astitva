@@ -3,6 +3,10 @@
 // Learning that opens a full-screen moment: one affirmation per screen, tap to continue.
 // Saying them is recorded once a day on the user doc as affirmations: { lastDay, days }.
 // This is separate from the module streak, which only counts completed modules.
+// Members can also say them from the Affirm step of a 7-day module; both places
+// share the same once-a-day record.
+import { db, doc, updateDoc } from "./firebase-config.js";
+import { dayKey } from "./course-logic.js";
 
 export const AFFIRMATIONS = {
   title: "I AM – The Power Within",
@@ -22,6 +26,20 @@ export const AFFIRMATIONS = {
   closingSub: "Repeat with belief. Practise with consistency. Live with gratitude.",
   motto: "Repeat. Believe. Practise. Become."
 };
+
+export function affirmationStatus(userData) {
+  const a = userData.affirmations || {};
+  return { saidToday: a.lastDay === dayKey(), days: a.days || 0 };
+}
+
+// Records today once, and keeps the caller's copy of the user doc in step.
+export async function recordAffirmations(uid, userData) {
+  const { saidToday, days } = affirmationStatus(userData);
+  if (saidToday) return;
+  const next = { lastDay: dayKey(), days: days + 1 };
+  await updateDoc(doc(db, "users", uid), { affirmations: next });
+  userData.affirmations = next;
+}
 
 export function affirmationsCardHtml(saidToday, days) {
   const A = AFFIRMATIONS;

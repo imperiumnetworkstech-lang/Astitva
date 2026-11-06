@@ -167,7 +167,7 @@ dashboard.html + js/dashboard.js   My Learning: streak, today's module, the two 
 journey.html + js/journey.js       A 7-day journey: preview/buy, check-in, 7 modules, completion
 challenge.html + js/challenge.js   The 21-day course: locked -> pay -> 21 modules in 4 stages
 js/module-player.js     One module, step by step, with breathing / timer / journal tools
-js/affirmations.js      I AM – The Power Within: the daily affirmations card and full-screen view
+js/affirmations.js      I AM – The Power Within: My Learning card, the Affirm step in 7-day modules, full-screen view
 js/activities-data.js   The 7-day activities: one per life area per day (Self, Relationships,
                         Purpose, Living), shown as the module's Activity step
 js/activity.js          Draws each activity part (circles, choices, now-vs-want tables,

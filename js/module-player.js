@@ -1,6 +1,6 @@
 // ===================== Module player =====================
 // One module = one day. Shown one step per screen (comfortable on a phone):
-//   Understand -> Reflect -> Practise (guided tool) -> Activity -> Act -> Notice -> complete.
+//   Understand -> Reflect -> Practise (guided tool) -> Activity -> Act -> Affirm -> Notice -> complete.
 // The Activity step (7-day journeys, js/activities-data.js) is itself a short
 // sequence of screens — Next/Back move through its parts before leaving it — and
 // its 24-hour challenge becomes the Act step. The next day opens by asking how
@@ -13,9 +13,11 @@
 //   idea, reflect: [questions], practice: "text" | null, action,
 //   notice: { intro?, type: "options"|"scale"|"text"|"testimonial", question, options?, placeholder? },
 //   activity?: { title, icon, minutes, tagline, blocks: [...], challenge?: { title?, text, items?, fromKey? } },
-//   yesterday?: "text of yesterday's 24-hour challenge"
+//   yesterday?: "text of yesterday's 24-hour challenge",
+//   affirm?: { status(): { saidToday, days }, onSaid(): Promise } (optional step, see js/affirmations.js)
 // }
 import { renderBlock } from "./activity.js";
+import { AFFIRMATIONS, openAffirmations } from "./affirmations.js";
 
 function esc(str) {
   const d = document.createElement("div");
@@ -39,6 +41,7 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
     ...(m.practice ? [{ key: "practise", label: "Practise", icon: "bi-wind" }] : []),
     ...(m.activity ? [{ key: "activity", label: "Activity", icon: m.activity.icon || "bi-stars" }] : []),
     { key: "act", label: "Act", icon: "bi-lightning-charge-fill" },
+    ...(m.affirm ? [{ key: "affirm", label: "Affirm", icon: "bi-stars" }] : []),
     { key: "notice", label: "Notice", icon: "bi-eye-fill" }
   ];
   let draft = {};
@@ -160,6 +163,22 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
         <label class="consent-check"><input type="checkbox" id="pActionOk"><span>${ch ? "I accept today's challenge" : "I'll do this today"}</span></label>`;
       bindInput(body.querySelector("#pCommit"), "commitment");
       bindInput(body.querySelector("#pActionOk"), "actionCommitted");
+    }
+    if (step.key === "affirm") {
+      const { saidToday, days } = m.affirm.status();
+      body.innerHTML = `${head}
+        <div class="affirm-step">
+          <span class="affirm-kicker">${esc(AFFIRMATIONS.title)}</span>
+          <span class="affirm-big gold">${esc(AFFIRMATIONS.opening)}</span>
+          <span class="affirm-sub">${esc(AFFIRMATIONS.openingSub)}</span>
+          ${saidToday ? `<span class="affirm-sub"><i class="bi bi-check-circle-fill"></i> Said today · ${days} day${days === 1 ? "" : "s"} practised</span>` : ""}
+          <button type="button" class="btn btn-gold btn-block btn-lg" id="affirmStepOpen">${saidToday ? "Say them again" : "Say today's affirmations"}</button>
+        </div>
+        <p class="form-hint center">${saidToday ? "Already done today — say them again if you'd like, or carry on." : "About a minute. If now isn't the moment, tap Next — you can say them later from My Learning."}</p>`;
+      body.querySelector("#affirmStepOpen").addEventListener("click", () => openAffirmations({
+        saidToday,
+        onSaid: async () => { await m.affirm.onSaid(); render(); }
+      }));
     }
     if (step.key === "notice") {
       const n = m.notice;

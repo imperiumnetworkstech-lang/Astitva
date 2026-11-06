@@ -1,7 +1,7 @@
 // ===================== My Learning — the course portal =====================
 // Two courses: 1) a 7-Day Journey (pick one of 17), 2) the 21-Day Alignment Journey,
 // which opens once any 7-day journey is complete. One module a day; streak on top.
-import { db, doc, getDoc, updateDoc, PRICING } from "./firebase-config.js";
+import { db, doc, getDoc, PRICING } from "./firebase-config.js";
 import { watchAuth, ensureUserDoc, ensureConsent } from "./auth.js";
 import { CHALLENGE } from "./program-data.js";
 import { JOURNEYS, LIFE_AREAS, getArea } from "./journeys-data.js";
@@ -9,7 +9,7 @@ import {
   courseState, liveStreak, activeDays, dayKey, msUntilMidnight, toDate, loadGrant, accessFor,
   challengeOpen, challengeEnrolled, completedJourneySlugs, JOURNEY_MODULES, CHALLENGE_MODULES
 } from "./course-logic.js";
-import { affirmationsCardHtml, openAffirmations } from "./affirmations.js";
+import { affirmationsCardHtml, affirmationStatus, recordAffirmations, openAffirmations } from "./affirmations.js";
 
 const $ = (id) => document.getElementById(id);
 let currentUser = null, userData = null, access = null;
@@ -136,15 +136,12 @@ function todayCard(label, title, text, href, cta) {
 
 // ---------------- I AM – The Power Within ----------------
 function renderAffirmations() {
-  const a = userData.affirmations || {};
-  const saidToday = a.lastDay === dayKey();
-  $("affirmArea").innerHTML = affirmationsCardHtml(saidToday, a.days || 0);
+  const { saidToday, days } = affirmationStatus(userData);
+  $("affirmArea").innerHTML = affirmationsCardHtml(saidToday, days);
   $("affirmOpen").addEventListener("click", () => openAffirmations({
     saidToday,
     onSaid: async () => {
-      const next = { lastDay: dayKey(), days: (a.days || 0) + 1 };
-      await updateDoc(doc(db, "users", currentUser.uid), { affirmations: next });
-      userData.affirmations = next;
+      await recordAffirmations(currentUser.uid, userData);
       renderAffirmations();
     }
   }));
