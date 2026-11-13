@@ -82,21 +82,30 @@ export function isInAppBrowser() {
   return /FBAN|FBAV|Instagram|LinkedInApp|Line\/|; wv\)/i.test(navigator.userAgent || "");
 }
 
-// Popup first (keeps the page state). If the browser blocks popups — common on
-// phones — fall back to a full-page redirect; completeRedirectSignIn() finishes it.
+// Google sign-in uses the pop-up window. We deliberately do NOT fall back to
+// signInWithRedirect when a pop-up is blocked: this site (Vercel) and the Firebase
+// auth handler (astitva-f4ace.firebaseapp.com) are different domains, and Chrome,
+// Safari and Firefox now block the third-party storage the redirect result needs —
+// the visitor would go to Google, come back and silently not be signed in.
+// A blocked pop-up is instead reported so a second tap (a fresh gesture) opens it.
+// Redirect is kept only where pop-ups can't exist at all (some app web views).
 export async function googleAuth() {
+  let cred;
   try {
-    const cred = await signInWithPopup(auth, googleProvider());
-    await ensureUserDoc(cred.user);
-    return cred.user;
+    cred = await signInWithPopup(auth, googleProvider());
   } catch (err) {
     const code = err && err.code;
-    if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-environment") {
+    if (code === "auth/operation-not-supported-in-environment") {
       await signInWithRedirect(auth, googleProvider());
       return null; // the page navigates away
     }
     throw err;
   }
+  // They are signed in now. Every portal page creates the profile too, so a slow
+  // or failed write here must not turn a successful sign-in into an error.
+  try { await ensureUserDoc(cred.user); }
+  catch (e) { console.warn("[ASTITVA] profile will be created on the dashboard:", e && e.code); }
+  return cred.user;
 }
 
 export async function completeRedirectSignIn() {
@@ -279,6 +288,8 @@ export function friendlyAuthError(err) {
     "auth/wrong-password": "Incorrect password. Try again or reset it.",
     "auth/invalid-credential": "Incorrect email or password.",
     "auth/too-many-requests": "Too many attempts — please wait a moment and try again.",
+    "auth/popup-blocked": "Your browser stopped the Google window from opening. Tap Continue with Google again — if it still doesn’t open, allow pop-ups for this site.",
+    "auth/network-request-failed": "Couldn’t reach Google — check your connection and try again.",
     "auth/popup-closed-by-user": "Sign-in window was closed before finishing.",
     "auth/cancelled-popup-request": "Sign-in window was closed before finishing.",
     "auth/account-exists-with-different-credential": "This email already has an account with a password — log in with your email and password instead.",
