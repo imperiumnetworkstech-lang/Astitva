@@ -1,7 +1,9 @@
 // ===================== ASTITVA Journeys — data-driven content =====================
-// Source: ASTITVA Developer Framework + Product Design Document (Murti Kerkar).
-// Four life areas, seventeen 7-day journeys. Every day follows the same five-step
-// structure: Understand -> Reflect -> Practise -> Act -> Notice.
+// The 7-day course is four journeys, one per life area, built from the ASTITVA
+// 7-Day Journals (js/journals-data.js). The original seventeen journeys below are
+// kept as LEGACY_JOURNEYS only so anyone who already started one can finish it;
+// they are not offered for purchase any more.
+import { JOURNALS } from "./journals-data.js";
 
 export const LIFE_AREAS = [
   {
@@ -36,7 +38,10 @@ export const NOTICE_OPTIONS = [
   "I'll sit with this"
 ];
 
-export const JOURNEYS = [
+export const JOURNEYS = JOURNALS;
+
+// Retired catalogue — still playable for members who already started one.
+const RETIRED = [
   // ===================== SELF =====================
   {
     slug: "know-yourself", area: "self", title: "Know Yourself",
@@ -267,8 +272,16 @@ export const JOURNEYS = [
   }
 ];
 
+export const LEGACY_JOURNEYS = RETIRED.filter(r => !JOURNEYS.some(j => j.slug === r.slug));
+
 export function getJourney(slug) {
-  return JOURNEYS.find(j => j.slug === slug);
+  return JOURNEYS.find(j => j.slug === slug) || LEGACY_JOURNEYS.find(j => j.slug === slug);
+}
+
+// The four journeys plus any retired journey this member has already bought or started.
+export function journeysFor(userData) {
+  const js = (userData && userData.journeys) || {};
+  return [...JOURNEYS, ...LEGACY_JOURNEYS.filter(j => js[j.slug] && (js[j.slug].paid || js[j.slug].started))];
 }
 export function getJourneysByArea(areaSlug) {
   return JOURNEYS.filter(j => j.area === areaSlug);
@@ -339,7 +352,10 @@ export const AREA_ASSESSMENTS = {
 // ===================== Completion recommendations =====================
 // Per the design document's Recommendation Logic table.
 export const RECOMMENDATIONS = {
-  "know-yourself": { slug: null, area: "self", text: "Go deeper into identity and self-understanding with the 21-Day Alignment Journey." },
+  // The four journeys: suggest the next life area.
+  "build-better-relationships": { slug: "find-your-purpose", text: "Carry this into what you want your life to stand for with Find Your Purpose." },
+  "live-better-daily": { slug: "know-yourself", text: "Go deeper into who you are with Know Yourself." },
+  "know-yourself": { slug: "build-better-relationships", text: "Take what you've discovered about yourself into your relationships with Build Better Relationships." },
   "quiet-overthinking-mind": { slug: "emotional-balance", text: "Explore the emotions beneath the thinking with Emotional Balance." },
   "heal-from-within": { slug: null, area: "self", text: "When you're ready, the 21-Day Alignment Journey brings this work together with the rest of your life." },
   "build-self-confidence": { slug: null, area: "self", text: "Carry this forward into the 21-Day Alignment Journey, when you're ready for the whole-life experience." },
@@ -348,7 +364,7 @@ export const RECOMMENDATIONS = {
   "communicate-with-confidence": { slug: "set-healthy-boundaries", text: "A natural next step: Set Healthy Boundaries." },
   "set-healthy-boundaries": { slug: "rebuild-trust", text: "If trust needs rebuilding too, that journey is here whenever you're ready." },
   "rebuild-trust": { slug: null, area: "relationships", text: "The 21-Day Alignment Journey can help this ripple into the rest of your life." },
-  "find-your-purpose": { slug: "make-better-decisions", text: "Build on this clarity with Make Better Decisions — or the Purpose thread in the 21-Day Alignment Journey." },
+  "find-your-purpose": { slug: "live-better-daily", text: "Bring your direction into everyday life with Live Better, Daily." },
   "make-better-decisions": { slug: null, area: "purpose", text: "The 21-Day Alignment Journey can help you carry this decision-making clarity everywhere." },
   "build-a-career-youre-proud-of": { slug: "overcome-fear-of-change", text: "If fear is part of what's in the way, that journey is next." },
   "overcome-fear-of-change": { slug: null, area: "purpose", text: "The 21-Day Alignment Journey is a natural next step whenever you're ready." },

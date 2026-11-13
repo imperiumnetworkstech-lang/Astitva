@@ -123,10 +123,20 @@ function renderOverview(user) {
       ${journey.days.map(d => `
         <li class="tl-item preview">
           <span class="tl-dot">${d.day}</span>
-          <div class="tl-body"><strong>${escapeHtml(d.theme)}</strong><span>${escapeHtml(d.idea)}</span></div>
+          <div class="tl-body"><strong>${escapeHtml(d.theme)}</strong><span>${escapeHtml(d.question || d.idea)}</span></div>
         </li>`).join("")}
     </ol>
-    <div class="callout" style="margin-top:24px;"><p>Each day: one idea, two honest questions, a short guided practice and one small action. A new module opens each day — so it fits into real life.</p></div>
+    ${journey.before ? `
+      <div class="callout" style="margin-top:24px;"><p>${escapeHtml(journey.before[0])}</p></div>
+      ${journey.quote ? `<blockquote style="margin-top:14px;">${escapeHtml(journey.quote)}</blockquote>` : ""}
+      <h2 class="section-label">Every day</h2>
+      <ol class="day-flow">
+        ${[["bi-play-circle-fill", "Watch", "A short video for the day"], ["bi-chat-square-heart-fill", "Reflect", "Four honest questions"],
+           ["bi-wind", "Practise", "A guided practice — and what you noticed"], ["bi-stars", "Activities", "Hands-on exercises, one screen at a time"],
+           ["bi-lightning-charge-fill", "Today's Action", "One real step, plus a 24-hour challenge"], ["bi-stars", "Affirm", "I AM — The Power Within"],
+           ["bi-moon-stars-fill", "Evening Reflection", "Close the day honestly"]]
+          .map(([ic, t, s]) => `<li><i class="bi ${ic}"></i><strong>${t}</strong><span>${s}</span></li>`).join("")}
+      </ol>` : `<div class="callout" style="margin-top:24px;"><p>Each day: one idea, two honest questions, a short guided practice and one small action. A new module opens each day — so it fits into real life.</p></div>`}
   `);
 
   if (!user) return;
@@ -289,6 +299,9 @@ function renderReview(n, entry) {
       ${entry.commitment ? `<h4 class="mini-label">You committed to</h4><p>${escapeHtml(entry.commitment)}</p>` : ""}
       ${entry.activityTitle ? `<h4 class="mini-label">Activity</h4><p><i class="bi bi-check-circle-fill" style="color:var(--success);"></i> ${escapeHtml(entry.activityTitle)}</p>` : ""}
       ${entry.challenge ? `<h4 class="mini-label">Your 24-hour challenge</h4><p>${escapeHtml(entry.challenge)}</p>` : ""}
+      ${entry.practiceNote ? `<h4 class="mini-label">During the practice I noticed</h4><p>${escapeHtml(entry.practiceNote)}</p>` : ""}
+      ${entry.evening ? `<h4 class="mini-label">${escapeHtml(d.evening || "Evening reflection")}</h4><blockquote>${escapeHtml(entry.evening)}</blockquote>` : ""}
+      ${(entry.review || []).filter(r => r.answer).map(r => `<h4 class="mini-label">${escapeHtml(r.title)}</h4><p>${escapeHtml(r.answer)}</p>`).join("")}
       ${entry.notice ? `<h4 class="mini-label">You noticed</h4><p>${escapeHtml(entry.notice)}${entry.noticeText ? ` — ${escapeHtml(entry.noticeText)}` : ""}</p>` : ""}
     </div>`);
   $("backToCourse").addEventListener("click", render);
@@ -309,6 +322,15 @@ function startModule(n) {
     practice: d.practice,
     action: d.action,
     notice: { type: "options", question: "How did today land?", options: NOTICE_OPTIONS },
+    ...(d.evening ? {
+      video: d.video || "",
+      question: d.question,
+      practiceNotice: true,
+      tool: d.tool,
+      evening: d.evening,
+      ...(n === 1 && journey.before ? { before: journey.before, quote: journey.quote } : {}),
+      ...(n === JOURNEY_MODULES && journey.review ? { review: journey.review } : {})
+    } : {}),
     activity,
     yesterday: prevActivity && prevActivity.challenge ? prevActivity.challenge.text : "",
     affirm: {
@@ -386,6 +408,14 @@ function renderCompletion(state) {
       <h4 class="mini-label">What has shifted</h4>
       <p style="margin:0;">${escapeHtml(shiftLine)}</p>
     </div>
+    ${(() => {
+      const rv = ((days[JOURNEY_MODULES] || {}).review || []).filter(r => r.answer);
+      return rv.length ? `
+    <div class="card" style="margin-bottom:16px;">
+      <h4 class="mini-label">${escapeHtml(rv[rv.length - 1].title)}</h4>
+      <blockquote>${escapeHtml(rv[rv.length - 1].answer)}</blockquote>
+    </div>` : "";
+    })()}
     ${reflectionSnippets.length ? `
     <div class="card" style="margin-bottom:16px;">
       <h4 class="mini-label">In your own words</h4>

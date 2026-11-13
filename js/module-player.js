@@ -1,6 +1,9 @@
 // ===================== Module player =====================
 // One module = one day. Shown one step per screen (comfortable on a phone):
 //   Understand -> Reflect -> Practise (guided tool) -> Activity -> Act -> Affirm -> Notice -> complete.
+// 7-day journal days (js/journals-data.js) swap the ends of that flow:
+//   Watch (video) -> Reflect -> Practise (+ What did I notice?) -> Activity -> Today's Action
+//   -> Affirm -> Evening Reflection (-> Weekly Review on Day 7).
 // The Activity step (7-day journeys, js/activities-data.js) is itself a short
 // sequence of screens — Next/Back move through its parts before leaving it — and
 // its 24-hour challenge becomes the Act step. The next day opens by asking how
@@ -15,6 +18,8 @@
 //   activity?: { title, icon, minutes, tagline, blocks: [...], challenge?: { title?, text, items?, fromKey? } },
 //   yesterday?: "text of yesterday's 24-hour challenge",
 //   affirm?: { status(): { saidToday, days }, onSaid(): Promise } (optional step, see js/affirmations.js)
+//   journal days also pass: video ("" = placeholder), question, practiceNotice, tool, evening,
+//   before?: [paragraphs], quote?, review?: { intro, items: [{ title, q }] }
 // }
 import { renderBlock } from "./activity.js";
 import { AFFIRMATIONS, openAffirmations } from "./affirmations.js";
@@ -25,8 +30,9 @@ function esc(str) {
   return d.innerHTML;
 }
 
-// Pick a guided tool from the practice text.
-export function toolFor(practice) {
+// Pick a guided tool from the practice text (or use the day's explicit `tool`).
+export function toolFor(practice, override) {
+  if (override && override.kind) return override;
   const t = (practice || "").toLowerCase();
   const mins = (t.match(/(\d+)\s*(?:–\d+\s*)?min/) || [])[1];
   if (/breath/.test(t)) return { kind: "breath" };
@@ -34,15 +40,36 @@ export function toolFor(practice) {
   return { kind: "timer", minutes: mins ? Math.min(30, parseInt(mins, 10)) : 5 };
 }
 
+// A day's video: YouTube / Vimeo link or a direct video file. Empty = "coming soon".
+export function videoHtml(src, label) {
+  const url = (src || "").trim();
+  const frame = (embed) => `<div class="video-box"><iframe src="${esc(embed)}" title="${esc(label || "Today's video")}" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
+  const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/);
+  if (yt) return frame(`https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0`);
+  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vm) return frame(`https://player.vimeo.com/video/${vm[1]}?dnt=1`);
+  if (/\.(mp4|webm|m4v)(\?|$)/i.test(url)) return `<div class="video-box"><video controls playsinline preload="metadata" src="${esc(url)}"></video></div>`;
+  return `
+    <div class="video-box placeholder" role="img" aria-label="Video coming soon">
+      <div class="video-ph">
+        <span class="video-play"><i class="bi bi-play-fill"></i></span>
+        <strong>Today's video is coming soon</strong>
+        <span>${esc(label || "")}</span>
+      </div>
+    </div>`;
+}
+
 export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLabel = "Complete today's module" }) {
+  const journal = !!m.evening;
   const steps = [
-    { key: "understand", label: "Understand", icon: "bi-lightbulb-fill" },
+    journal ? { key: "watch", label: "Watch", icon: "bi-play-circle-fill" } : { key: "understand", label: "Understand", icon: "bi-lightbulb-fill" },
     { key: "reflect", label: "Reflect", icon: "bi-chat-square-heart-fill" },
     ...(m.practice ? [{ key: "practise", label: "Practise", icon: "bi-wind" }] : []),
-    ...(m.activity ? [{ key: "activity", label: "Activity", icon: m.activity.icon || "bi-stars" }] : []),
-    { key: "act", label: "Act", icon: "bi-lightning-charge-fill" },
+    ...(m.activity ? [{ key: "activity", label: journal ? "Activities" : "Activity", icon: m.activity.icon || "bi-stars" }] : []),
+    { key: "act", label: journal ? "Today's Action" : "Act", icon: "bi-lightning-charge-fill" },
     ...(m.affirm ? [{ key: "affirm", label: "Affirm", icon: "bi-stars" }] : []),
-    { key: "notice", label: "Notice", icon: "bi-eye-fill" }
+    journal ? { key: "evening", label: "Evening Reflection", icon: "bi-moon-stars-fill" } : { key: "notice", label: "Notice", icon: "bi-eye-fill" },
+    ...(journal && m.review ? [{ key: "review", label: "Weekly Review", icon: "bi-journal-check" }] : [])
   ];
   let draft = {};
   try { draft = JSON.parse(localStorage.getItem(draftKey) || "{}") || {}; } catch (e) { draft = {}; }
@@ -110,7 +137,18 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
 
     const head = `<div class="step-head"><span class="step-ico"><i class="bi ${step.icon}"></i></span><div><span class="step-count">Step ${index + 1} of ${steps.length}</span><h2>${step.label}</h2></div></div>`;
 
-    if (step.key === "understand") {
+    if (step.key === "understand" || step.key === "watch") {
+      const intro = step.key === "watch" ? `
+        ${m.before ? `
+          <details class="before-begin" ${draft.beforeSeen ? "" : "open"}>
+            <summary><i class="bi bi-compass"></i> Before you begin</summary>
+            ${m.before.map(t => `<p>${esc(t)}</p>`).join("")}
+            ${m.quote ? `<blockquote>${esc(m.quote)}</blockquote>` : ""}
+          </details>` : ""}
+        ${head}
+        ${videoHtml(m.video, m.title)}
+        <p class="watch-q">${esc(m.question)}</p>
+        <p class="step-idea">${esc(m.idea)}</p>` : `${head}<p class="step-idea">${esc(m.idea)}</p><p class="form-hint">Read it slowly. One idea is enough for today.</p>`;
       body.innerHTML = `${m.yesterday ? `
         <div class="yday">
           <span class="today-label"><i class="bi bi-arrow-counterclockwise"></i> Yesterday's 24-hour challenge</span>
@@ -119,7 +157,9 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
             <input type="radio" name="pYday" id="py${i}" value="${o}" ${draft.yesterday === o ? "checked" : ""}><label for="py${i}">${o}</label>`).join("")}</div>
           <p class="yday-reply form-hint"></p>
         </div>` : ""}
-        ${head}<p class="step-idea">${esc(m.idea)}</p><p class="form-hint">Read it slowly. One idea is enough for today.</p>`;
+        ${intro}`;
+      const bb = body.querySelector(".before-begin");
+      if (bb) bb.addEventListener("toggle", () => { if (!bb.open) { draft.beforeSeen = true; saveDraft(); } });
       const reply = { "I did it": "Wonderful. That's how change actually happens — one real day at a time.", "Partly": "Partly still counts. You moved.", "Not yet": "That's okay. Today is another chance to begin again." };
       const showReply = () => { const r = body.querySelector(".yday-reply"); if (r) r.textContent = reply[draft.yesterday] || ""; };
       body.querySelectorAll('input[name="pYday"]').forEach(r => r.addEventListener("change", () => { draft.yesterday = r.value; saveDraft(); showReply(); }));
@@ -137,9 +177,12 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
     }
     if (step.key === "practise") {
       body.innerHTML = `${head}<p class="step-q">${esc(m.practice)}</p><div class="tool"></div>
-        <label class="consent-check" style="margin-top:14px;"><input type="checkbox" id="practiceDone"><span>I did this practice</span></label>`;
+        <label class="consent-check" style="margin-top:14px;"><input type="checkbox" id="practiceDone"><span>I did this practice</span></label>
+        ${m.practiceNotice ? `<div class="form-group" style="margin-top:12px;"><label class="step-q" for="pNoticed">What did I notice during this practice?</label>
+          <textarea id="pNoticed" rows="3" placeholder="Anything at all — a feeling, a thought, a sensation."></textarea></div>` : ""}`;
       bindInput(body.querySelector("#practiceDone"), "practiceDone");
-      mountTool(body.querySelector(".tool"), toolFor(m.practice));
+      bindInput(body.querySelector("#pNoticed"), "practiceNote");
+      mountTool(body.querySelector(".tool"), toolFor(m.practice, m.tool));
     }
     if (step.key === "activity") {
       renderActivity();
@@ -179,6 +222,28 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
         saidToday,
         onSaid: async () => { await m.affirm.onSaid(); render(); }
       }));
+    }
+    if (step.key === "evening") {
+      body.innerHTML = `${head}
+        <p class="watch-q">${esc(m.evening)}</p>
+        <div class="form-group"><textarea id="pEvening" rows="5" placeholder="Write it tonight before you sleep — or now, if your day is done."></textarea></div>
+        <p class="step-q">How did today land?</p>
+        <div class="chip-choices">${m.notice.options.map((o, i) => `
+          <input type="radio" name="pNotice" id="pn${i}" value="${esc(o)}" ${draft.notice === o ? "checked" : ""}>
+          <label for="pn${i}">${esc(o)}</label>`).join("")}</div>`;
+      bindInput(body.querySelector("#pEvening"), "evening");
+      body.querySelectorAll('input[name="pNotice"]').forEach(r => r.addEventListener("change", () => { draft.notice = r.value; saveDraft(); }));
+    }
+    if (step.key === "review") {
+      body.innerHTML = `${head}
+        <p class="step-idea" style="font-size:1.05rem;">${esc(m.review.intro || "Seven days. Before your closing check-in, look back at the week as a whole.")}</p>
+        ${m.review.items.map((it, i) => `
+          <div class="review-item">
+            <span class="mini-label" style="margin-top:0;">${esc(it.title)}</span>
+            <label class="step-q" for="pRev${i}">${esc(it.q)}</label>
+            <textarea id="pRev${i}" rows="3"></textarea>
+          </div>`).join("")}`;
+      m.review.items.forEach((_, i) => bindInput(body.querySelector(`#pRev${i}`), `review${i}`));
     }
     if (step.key === "notice") {
       const n = m.notice;
@@ -250,6 +315,9 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
   function mountTool(el, tool) {
     if (tool.kind === "breath") return breathTool(el);
     if (tool.kind === "journal") return journalTool(el);
+    if (tool.kind === "three") return threeTool(el);
+    if (tool.kind === "rating") return ratingTool(el, tool.items);
+    if (tool.kind === "life") return lifeTool(el);
     return timerTool(el, tool.minutes);
   }
 
@@ -335,6 +403,57 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
     cleanups.push(stop);
   }
 
+  // The Three Questions: Who am I? Who is mine? What do I need to do?
+  function threeTool(el) {
+    const qs = ["Who am I?", "Who is mine?", "What do I need to do?"];
+    el.innerHTML = qs.map((q, i) => `
+      <label class="three-q"><span>${i + 1}</span><strong>${q}</strong><textarea rows="2" id="pThree${i}" placeholder="Take a breath, then answer…"></textarea></label>`).join("");
+    qs.forEach((_, i) => {
+      const ta = el.querySelector(`#pThree${i}`);
+      bindInput(ta, `three${i}`);
+      ta.addEventListener("input", () => {
+        if (qs.every((__, k) => (draft[`three${k}`] || "").trim()) && !draft.practiceDone) markPracticeDone();
+      });
+    });
+  }
+
+  // Rate each life area 1-10, then see where to start.
+  function ratingTool(el, items) {
+    const vals = { ...(draft.rating || {}) };
+    el.innerHTML = `
+      ${items.map(it => `
+        <label class="rate-row"><span>${esc(it)}</span>
+          <input type="range" min="1" max="10" step="1" value="${vals[it] || 5}" data-k="${esc(it)}">
+          <output>${vals[it] || "–"}</output></label>`).join("")}
+      <p class="rate-sum form-hint"></p>`;
+    const sum = () => {
+      const done = items.filter(it => vals[it]);
+      const p = el.querySelector(".rate-sum");
+      if (done.length < items.length) { p.textContent = `Move each slider to rate it — ${done.length} of ${items.length} rated.`; return; }
+      const avg = (done.reduce((a, it) => a + vals[it], 0) / done.length).toFixed(1);
+      const low = items.reduce((a, it) => (vals[it] < vals[a] ? it : a), items[0]);
+      p.innerHTML = `Average <strong>${avg}</strong> / 10. The area asking for the most attention: <strong>${esc(low)}</strong>.`;
+      if (!draft.practiceDone) markPracticeDone();
+    };
+    el.querySelectorAll("input[type=range]").forEach(r => r.addEventListener("input", () => {
+      vals[r.dataset.k] = +r.value;
+      r.nextElementSibling.textContent = r.value;
+      draft.rating = { ...vals };
+      saveDraft();
+      sum();
+    }));
+    sum();
+  }
+
+  // Practices that happen out in the day (a conversation, a repair, a joyful hour).
+  function lifeTool(el) {
+    el.innerHTML = `
+      <div class="life-practice">
+        <i class="bi bi-sun"></i>
+        <p><strong>This practice happens in your day, not on this screen.</strong> You can carry on and complete today's module now — then come back to tick it off, or note what happened in your evening reflection.</p>
+      </div>`;
+  }
+
   function journalTool(el) {
     el.innerHTML = `
       <div class="form-group" style="margin:0;">
@@ -372,12 +491,18 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
       return;
     }
     const n = m.notice;
-    if ((n.type === "options" || n.type === "scale") && !draft.notice) {
-      window.astitvaToast && window.astitvaToast("Choose the option that feels closest — there's no wrong answer.", "error");
-      return;
+    let problem = "";
+    if (journal) {
+      if (!draft.notice && !(draft.evening || "").trim()) problem = "Write a line of evening reflection, or choose how today landed.";
+    } else if ((n.type === "options" || n.type === "scale") && !draft.notice) {
+      problem = "Choose the option that feels closest — there's no wrong answer.";
+    } else if ((n.type === "text" || n.type === "testimonial") && !(draft.noticeText || "").trim()) {
+      problem = "Write a short answer first — a sentence is enough.";
     }
-    if ((n.type === "text" || n.type === "testimonial") && !(draft.noticeText || "").trim()) {
-      window.astitvaToast && window.astitvaToast("Write a short answer first — a sentence is enough.", "error");
+    if (problem) {
+      window.astitvaToast && window.astitvaToast(problem, "error");
+      const at = steps.findIndex(st => st.key === "evening" || st.key === "notice");
+      if (at !== -1 && at !== index) { index = at; saveDraft(); render(); }
       return;
     }
     nextBtn.disabled = true;
@@ -394,7 +519,14 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
       activity: draft.act || {},
       activityTitle: m.activity ? m.activity.title : "",
       challenge: m.activity && m.activity.challenge ? m.activity.challenge.text : "",
-      yesterday: draft.yesterday || ""
+      yesterday: draft.yesterday || "",
+      ...(journal ? {
+        practiceNote: (draft.practiceNote || "").trim(),
+        evening: (draft.evening || "").trim(),
+        ...(draft.rating ? { rating: draft.rating } : {}),
+        ...(m.tool && m.tool.kind === "three" ? { three: [0, 1, 2].map(k => (draft[`three${k}`] || "").trim()) } : {}),
+        ...(m.review ? { review: m.review.items.map((it, i) => ({ title: it.title, answer: (draft[`review${i}`] || "").trim() })) } : {})
+      } : {})
     };
     try {
       runCleanups();

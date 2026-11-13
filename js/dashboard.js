@@ -1,10 +1,10 @@
 // ===================== My Learning — the course portal =====================
-// Two courses: 1) a 7-Day Journey (pick one of 17), 2) the 21-Day Alignment Journey,
+// Two courses: 1) a 7-Day Journey (one per life area), 2) the 21-Day Alignment Journey,
 // which opens once any 7-day journey is complete. One module a day; streak on top.
 import { db, doc, getDoc, PRICING } from "./firebase-config.js";
 import { watchAuth, ensureUserDoc, ensureConsent } from "./auth.js";
 import { CHALLENGE } from "./program-data.js";
-import { JOURNEYS, LIFE_AREAS, getArea } from "./journeys-data.js";
+import { JOURNEYS, journeysFor, getArea } from "./journeys-data.js";
 import {
   courseState, liveStreak, activeDays, dayKey, msUntilMidnight, toDate, loadGrant, accessFor,
   challengeOpen, challengeEnrolled, completedJourneySlugs, JOURNEY_MODULES, CHALLENGE_MODULES
@@ -13,7 +13,6 @@ import { affirmationsCardHtml, affirmationStatus, recordAffirmations, openAffirm
 
 const $ = (id) => document.getElementById(id);
 let currentUser = null, userData = null, access = null;
-let areaFilter = "all";
 
 function escapeHtml(str) {
   const d = document.createElement("div");
@@ -45,9 +44,10 @@ watchAuth(async (user) => {
 // ---------------- Derived state ----------------
 function derived() {
   const js = userData.journeys || {};
-  const inProgress = JOURNEYS.filter(j => js[j.slug] && js[j.slug].started && !js[j.slug].completed)
+  const mine = journeysFor(userData); // includes a retired journey they already started
+  const inProgress = mine.filter(j => js[j.slug] && js[j.slug].started && !js[j.slug].completed)
     .sort((a, b) => (toDate(js[b.slug].startedAt) || 0) - (toDate(js[a.slug].startedAt) || 0));
-  const paidNotStarted = JOURNEYS.filter(j => js[j.slug] && js[j.slug].paid && !js[j.slug].started);
+  const paidNotStarted = mine.filter(j => js[j.slug] && js[j.slug].paid && !js[j.slug].started);
   const completed = completedJourneySlugs(userData);
   const active = inProgress[0] || null;
   const activeCs = active ? courseState(JOURNEY_MODULES, js[active.slug].days || {}, { unlockAll: access.admin }) : null;
@@ -167,7 +167,7 @@ function renderTiles(d) {
   } else {
     t1 = tile({
       cls: "", icon: "bi-flower1", label: "Course 1 · 7-Day Journey", title: "Choose your journey",
-      meta: `17 journeys · 7 modules each · ${access.freeJourneys ? "free for you" : `£${PRICING.journey.amount}`}`, side: ring(0, "0/7"),
+      meta: `${JOURNEYS.length} journeys · 7 days each · ${access.freeJourneys ? "free for you" : `£${PRICING.journey.amount}`}`, side: ring(0, "0/7"),
       href: "#journeys", cta: "Choose"
     });
   }
@@ -212,16 +212,13 @@ function tile({ cls, icon, label, title, meta, side, href, cta }) {
 
 // ---------------- Journey picker ----------------
 function renderPicker(d) {
-  const list = JOURNEYS.filter(j => areaFilter === "all" || j.area === areaFilter);
+  const list = JOURNEYS;
   $("journeys").innerHTML = `
     <div class="picker-head">
       <h2 class="section-label" style="margin:0;">7-day journeys</h2>
       <span class="form-hint" style="margin:0;">${access.freeJourneys ? "Free for you" : `£${PRICING.journey.amount} each`}</span>
     </div>
-    <div class="chip-row" role="tablist">
-      <button class="chip ${areaFilter === "all" ? "on" : ""}" data-area="all" type="button">All</button>
-      ${LIFE_AREAS.map(a => `<button class="chip ${areaFilter === a.slug ? "on" : ""}" data-area="${a.slug}" type="button"><i class="bi ${a.icon}" style="color:${a.color};"></i>${escapeHtml(a.title)}</button>`).join("")}
-    </div>
+    <p class="form-hint" style="margin:-4px 0 12px;">One for each part of life. Seven days, the same simple flow each day.</p>
     <div class="journey-list">
       ${list.map(j => {
         const st = d.js[j.slug];
@@ -238,10 +235,6 @@ function renderPicker(d) {
           </a>`;
       }).join("")}
     </div>`;
-  $("journeys").querySelectorAll("[data-area]").forEach(b => b.addEventListener("click", () => {
-    areaFilter = b.dataset.area;
-    renderPicker(derived());
-  }));
 }
 
 function renderSupport() {

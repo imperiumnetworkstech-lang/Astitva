@@ -3,13 +3,15 @@
 A mobile-first course portal for ASTITVA. After signing in (Google in one tap, or email),
 members see **My Learning** with two courses:
 
-1. **7-Day Journey** — pick one of 17 journeys (£47 each). Starting-point check-in, then
-   7 modules, then a closing reflection.
+1. **7-Day Journey** — four journeys, one per life area (£47 each), built from the ASTITVA
+   7-Day Journals: Know Yourself, Build Better Relationships, Find Your Purpose, Live Better,
+   Daily. Starting-point check-in, then 7 days, then a closing reflection.
 2. **21-Day Alignment Journey** — unlocks once any 7-day journey is complete, then needs
    payment (£47 founding / £147 standard). 21 modules in 4 stages.
 
-Every module is one day: Understand → Reflect → Practise (guided breathing / timer /
-journalling tool) → Act → Notice. **One module per day**: the next opens at local midnight
+Every day follows the same flow: Watch (a video — a placeholder until you paste the link
+into `js/journals-data.js`) → Reflect → Practise (+ what did I notice?) → Activities →
+Today's Action → Affirm → Evening Reflection, with the Weekly Review on Day 7. **One module per day**: the next opens at local midnight
 after the previous one is done. Completing a module keeps a **daily streak**, shown on My
 Learning and the profile. Optional 1:1 sessions with Murti over embedded Zoom.
 
@@ -175,7 +177,7 @@ js/activity.js          Draws each activity part (circles, choices, now-vs-want 
 js/course-logic.js      Shared rules: one module a day, streaks, unlock order, free-access grants
 expert.html + js/expert.js         Weekly cohort call + 1:1 sessions with Murti
 profile.html + js/profile.js       Photo, streak + activity, details, data download/delete
-journeys.html        4 life areas x 17 journeys (public)
+journeys.html        4 life areas, one 7-day journey each (public)
 privacy.html / terms.html          Privacy Notice (UK GDPR + DPDP Act) and Terms
 admin.html + js/admin.js           Admin: free access, members, bookings, testimonials
 404.html              Branded not-found page
@@ -183,7 +185,8 @@ js/boot.js             Runs first on every page: file:// warning, never-stuck lo
 asset/                 Logo (Astitva logo.jpeg is the original; logo-mark/logo-full .webp,
                        favicon, apple-touch-icon and og-image are generated from it)
 js/firebase-config.js  All API keys / IDs live here
-js/journeys-data.js    17 journeys x 7 modules, check-ins, recommendations
+js/journals-data.js    The four 7-day journeys, from the journals (add each day's video link here)
+js/journeys-data.js    Life areas, check-ins, recommendations, and the retired 17-journey catalogue
 js/program-data.js     The 21-day course content (FREE_RESET is unused legacy content)
 js/payment.js           Razorpay wrapper with built-in test mode
 firestore.rules         Security rules — deploy these before going live

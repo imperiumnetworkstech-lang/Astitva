@@ -6,7 +6,7 @@ import {
 import { watchAuth, ensureUserDoc, ensureConsent } from "./auth.js";
 import { toast } from "./main.js";
 import { CHALLENGE, CHALLENGE_STAGES } from "./program-data.js";
-import { JOURNEYS, getArea } from "./journeys-data.js";
+import { journeysFor, getArea } from "./journeys-data.js";
 import { openCheckout } from "./payment.js";
 import {
   courseState, nextStreak, liveStreak, msUntilMidnight, loadGrant, accessFor,
@@ -81,7 +81,7 @@ const stagesPreview = () => `
 // ---------------- Locked until a 7-day journey is complete ----------------
 function renderLocked() {
   const js = userData.journeys || {};
-  const inProgress = JOURNEYS.find(j => js[j.slug] && js[j.slug].started && !js[j.slug].completed);
+  const inProgress = journeysFor(userData).find(j => js[j.slug] && js[j.slug].started && !js[j.slug].completed);
   let next;
   if (inProgress) {
     const done = Object.values(js[inProgress.slug].days || {}).filter(d => d.completed).length;
