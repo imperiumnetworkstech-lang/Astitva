@@ -271,18 +271,16 @@
   });
 
   // Google sign-in only works on web addresses listed in Firebase → Authentication →
-  // Settings → Authorized domains. Until the owner adds this one, don't strand the
-  // visitor on an error: point them at email sign-in, which works on any address.
+  // Settings → Authorized domains. On any other address, say which one is blocked and
+  // point the visitor at email sign-in, which works everywhere. The button stays usable.
   function googleUnavailable(err) {
     const code = err && err.code;
     if (code !== "auth/unauthorized-domain" && code !== "auth/operation-not-allowed" && code !== "auth/configuration-not-found") return false;
-    console.warn(`[ASTITVA] Google sign-in is blocked on "${location.hostname}". Add it in Firebase → Authentication → Settings → Authorized domains.`);
-    googleBtn.disabled = true;
-    googleBtn.querySelector(".btn-label").textContent = "Google sign-in coming soon";
-    document.getElementById("googleHint").textContent = "Google sign-in isn't switched on for this page yet — use your email below. It only takes a moment.";
+    console.warn(`[ASTITVA] Google sign-in refused on "${location.hostname}" (${code}). See README.md, section 2.`);
+    document.getElementById("googleHint").textContent = code === "auth/unauthorized-domain"
+      ? `Google sign-in isn't allowed on ${location.hostname} yet. Please use your email below for now.`
+      : "Google sign-in isn't switched on yet. Please use your email below for now.";
     showTab(mode === "login" ? "login" : "signup");
-    okBox.textContent = "Please continue with your email below — create an account or log in.";
-    okBox.classList.add("show");
     document.getElementById(mode === "login" ? "liEmail" : "suName").focus();
     return true;
   }
