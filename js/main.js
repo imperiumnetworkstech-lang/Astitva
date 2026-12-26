@@ -47,9 +47,9 @@ const slot = document.getElementById("navAuthSlot");
 // localStorage lets the signed-in menu show immediately on the next page load,
 // instead of flashing the public one while the server checks the session.
 const PAGE = location.pathname.split("/").pop() || "index.html";
-const PUBLIC_LINKS = [["index.html", "Home"], ["journeys.html", "Journeys"], ["courses.html", "Courses"], ["life-assessment.html", "Life Assessment"], ["expert.html", "Talk to Murti"]];
-const MEMBER_LINKS = [["dashboard.html", "My Learning"], ["journeys.html", "Journeys"], ["courses.html", "Courses"], ["challenge.html", "21 Days"], ["expert.html", "Talk to Murti"]];
-const ACTIVE_ALIAS = { "journey.html": "journeys.html" };
+const PUBLIC_LINKS = [["index.html", "Home"], ["journeys.html", "Journeys"], ["courses.html", "Courses"], ["reset.html", "Digital Reset"], ["life-assessment.html", "Life Assessment"], ["expert.html", "Talk to Murti"]];
+const MEMBER_LINKS = [["dashboard.html", "My Learning"], ["journeys.html", "Journeys"], ["courses.html", "Courses"], ["challenge.html", "21 Days"], ["reset.html", "Digital Reset"], ["expert.html", "Talk to Murti"]];
+const ACTIVE_ALIAS = { "journey.html": "journeys.html", "reset-assessment.html": "reset.html", "blueprint.html": "reset.html" };
 function renderNavLinks(signedIn) {
   if (!navLinks) return;
   navLinks.querySelectorAll("li:not(.nav-mobile-auth)").forEach(li => li.remove());
@@ -66,11 +66,11 @@ function renderNavLinks(signedIn) {
   });
   navLinks.prepend(...items);
 }
-let signedInHint = false;
+let signedInHint = false; // "1" for members, "admin" for admins, who get the visitors' menu
 try { signedInHint = localStorage.getItem("astitva_signed_in") === "1"; } catch (e) { /* no storage */ }
 renderNavLinks(signedInHint);
-function rememberSignedIn(on) {
-  try { on ? localStorage.setItem("astitva_signed_in", "1") : localStorage.removeItem("astitva_signed_in"); } catch (e) { /* no storage */ }
+function rememberSignedIn(as) {
+  try { as ? localStorage.setItem("astitva_signed_in", as) : localStorage.removeItem("astitva_signed_in"); } catch (e) { /* no storage */ }
 }
 
 // On phones the auth slot is hidden (no room beside the logo) and these same
@@ -91,7 +91,7 @@ function renderMobileAuthLinks(items) {
   });
 }
 
-async function handleLogout() {
+export async function handleLogout() {
   try { await logOut(); } catch (e) { toast("Couldn't log you out. Check your connection and try again.", "error"); return; }
   rememberSignedIn(false);
   toast("You've been logged out.");
@@ -100,8 +100,9 @@ async function handleLogout() {
 
 function renderNavAuth(user) {
   if (!slot) return;
-  rememberSignedIn(!!user);
-  renderNavLinks(!!user);
+  const admin = !!user && user.access.admin;
+  rememberSignedIn(user && (admin ? "admin" : "1"));
+  renderNavLinks(!!user && !admin);
   if (!user) {
     slot.innerHTML = `
       <a href="login.html" class="btn btn-ghost btn-sm">Log in</a>
@@ -114,20 +115,18 @@ function renderNavAuth(user) {
     renderTabBar(null);
     return;
   }
-  const admin = user.access.admin;
   // Homepage: members get a straight route back into their courses.
   const heroCta = document.querySelector(".hero-cta");
   if (heroCta) {
     heroCta.innerHTML = `
-      <a href="dashboard.html" class="btn">Continue learning <i class="bi bi-arrow-right"></i></a>
+      ${admin ? '<a href="admin.html" class="btn">Open admin panel</a>' : '<a href="dashboard.html" class="btn">Continue learning <i class="bi bi-arrow-right"></i></a>'}
       <a href="journeys.html" class="btn">Explore journeys</a>`;
   }
   const name = (user.displayName || user.email).split(" ")[0];
   const photoURL = user.photoURL;
 
   slot.innerHTML = `
-    <a href="dashboard.html" class="btn btn-sm">My Learning</a>
-    ${admin ? '<a href="admin.html" class="btn btn-ghost btn-sm">Admin</a>' : ""}
+    ${admin ? '<a href="admin.html" class="btn btn-sm">Admin panel</a>' : '<a href="dashboard.html" class="btn btn-sm">My Learning</a>'}
     <a href="profile.html" class="user-chip" style="text-decoration:none;">
       ${avatarHtml(name, photoURL, "avatar-nav")}
       <span class="chip-name">${escapeHtml(name)}</span>
@@ -137,7 +136,7 @@ function renderNavAuth(user) {
   const btn = document.getElementById("__logoutBtn");
   if (btn) btn.addEventListener("click", handleLogout);
   renderMobileAuthLinks([
-    ...(admin ? [{ href: "admin.html", label: "Admin" }] : []),
+    ...(admin ? [{ href: "admin.html", label: "Admin panel" }] : []),
     { href: "profile.html", label: "My Profile" },
     { label: "Log out", logout: true }
   ]);
@@ -159,11 +158,16 @@ function renderTabBar(user) {
     document.body.appendChild(bar);
   }
   const page = location.pathname.split("/").pop() || "index.html";
-  const tabs = [
+  const tabs = user.access.admin ? [
+    { href: "admin.html", icon: "bi-grid-1x2-fill", label: "Admin", match: [] },
+    { href: "journeys.html", icon: "bi-stars", label: "Journeys", match: ["journeys.html", "journey.html"] },
+    { href: "courses.html", icon: "bi-collection-play-fill", label: "Courses", match: ["courses.html"] },
+    { href: "profile.html", icon: "bi-person-circle", label: "Profile", match: ["profile.html"] }
+  ] : [
     { href: "dashboard.html", icon: "bi-house-heart-fill", label: "Learn", match: ["dashboard.html", "journey.html"] },
     { href: "challenge.html", icon: "bi-stars", label: "21 Days", match: ["challenge.html"] },
     { href: "expert.html", icon: "bi-camera-video-fill", label: "1:1", match: ["expert.html"] },
-    { href: "profile.html", icon: "bi-person-circle", label: "Profile", match: ["profile.html", "admin.html"] }
+    { href: "profile.html", icon: "bi-person-circle", label: "Profile", match: ["profile.html"] }
   ];
   bar.innerHTML = tabs.map(t => `<a href="${t.href}" class="${t.match.includes(page) ? "active" : ""}"><i class="bi ${t.icon}"></i>${t.label}</a>`).join("");
   document.body.classList.add("has-tabbar");

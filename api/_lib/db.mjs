@@ -14,14 +14,36 @@ export const pool = mysql.createPool({
   ...(DATABASE_SSL === "1" ? { ssl: { rejectUnauthorized: true, ...(DATABASE_CA ? { ca: DATABASE_CA } : {}) } } : {})
 });
 
+// Online databases hang up on connections left idle for a few minutes, so one that has been
+// resting for over a minute is checked before it's used.
+const lastUsed = new WeakMap();
+async function connection() {
+  for (;;) {
+    const conn = await pool.getConnection();
+    const used = lastUsed.get(conn.connection);
+    if (!used || Date.now() - used < 60_000) return conn;
+    const alive = await Promise.race([conn.ping().then(() => true, () => false), new Promise(r => setTimeout(r, 2000, false))]);
+    if (alive) return conn;
+    conn.destroy();
+  }
+}
+function release(conn) {
+  lastUsed.set(conn.connection, Date.now());
+  conn.release();
+}
+
 // Pass `conn` to run inside a transaction.
-export async function rows(sql, params = [], conn = pool) { return (await conn.query(sql, params))[0]; }
-export async function one(sql, params = [], conn = pool) { return (await rows(sql, params, conn))[0] || null; }
+export async function rows(sql, params = [], conn = null) {
+  if (conn) return (await conn.query(sql, params))[0];
+  const c = await connection();
+  try { return (await c.query(sql, params))[0]; } finally { release(c); }
+}
+export async function one(sql, params = [], conn = null) { return (await rows(sql, params, conn))[0] || null; }
 export const run = rows;
 
 // Saves a { column: value } row; with `update`, changes those columns if the row is already there.
 const columns = (o) => Object.keys(o).map(k => `\`${k}\` = ?`).join(", ");
-export function insert(table, row, conn = pool, update = null) {
+export function insert(table, row, conn = null, update = null) {
   return run(`INSERT INTO ${table} SET ${columns(row)}${update ? ` ON DUPLICATE KEY UPDATE ${columns(update)}` : ""}`, [...Object.values(row), ...(update ? Object.values(update) : [])], conn);
 }
 export function updateById(table, id, values) {
@@ -30,7 +52,7 @@ export function updateById(table, id, values) {
 
 // Everything inside happens, or none of it does.
 export async function transaction(fn) {
-  const conn = await pool.getConnection();
+  const conn = await connection();
   try {
     await conn.beginTransaction();
     const result = await fn(conn);
@@ -40,7 +62,7 @@ export async function transaction(fn) {
     await conn.rollback().catch(() => {});
     throw e;
   } finally {
-    conn.release();
+    release(conn);
   }
 }
 

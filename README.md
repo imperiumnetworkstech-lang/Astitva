@@ -33,7 +33,10 @@ and XAMPP installed:
 **Make yourself admin:** sign up on the site with your email, then run
 `npm run make-admin -- your@email.com`.
 
-To look at the tables in MySQL Workbench or HeidiSQL: host `127.0.0.1`, port `3307`, user
+To look at the tables, double-click **`see-tables.bat`**. It opens phpMyAdmin at
+`http://localhost:5630` (a separate copy, so XAMPP's own phpMyAdmin is unchanged).
+
+To use MySQL Workbench or HeidiSQL: host `127.0.0.1`, port `3307`, user
 `astitva`; the password is inside `DATABASE_URL` in `.env`.
 
 ## 2. The database
@@ -100,7 +103,7 @@ their 1:1 session.
 
 Anyone with `role = 'admin'` in the `users` table gets:
 - every module of both courses open immediately, no payment needed (for previewing)
-- access to the admin panel at `/admin` (`admin.html`), showing videos, all members, streaks, bookings, testimonials and free access
+- the admin panel at `/admin` (`admin.html`), which opens by itself when an admin logs in. Its sidebar has courses, journey videos, members, 1:1 sessions, payments, free access, testimonials and settings
 
 To add an admin, they sign up first, then you run `npm run make-admin -- their@email.com`.
 
@@ -121,7 +124,7 @@ Removing access doesn't refund the payment; do that in Razorpay.
 ### Daily videos
 
 Video files stay in **Google Drive** (free); only the link is saved, in the
-`journey_videos` table. In the admin panel → **Videos**, pick the journey and day, paste the link, check the
+`journey_videos` table. In the admin panel → **Journey videos**, pick the journey and day, paste the link, check the
 preview plays, and save.
 
 - Share each video in Drive as **Anyone with the link**, or members will see a "request access" page.
@@ -131,7 +134,7 @@ preview plays, and save.
 
 ### Free access for friends
 
-In `admin.html` → **Free access for friends**, enter an email and tick what's free: 7-day
+In `admin.html` → **Free access**, enter an email and tick what's free: 7-day
 journeys, the 21-day course, 1:1 sessions, and optionally "open the 21 days without finishing
 a 7-day journey first". This is saved in `free_access`. When that person signs in with that
 email, the payment steps are skipped. They still
@@ -175,6 +178,16 @@ form), per the "build curiosity, not a storefront" direction.
   response times and the Data Protection Board of India. Check the company name and the
   Grievance Officer email are right before launch.
 
+## 5d. The Digital Life Reset
+
+Three pages: `reset.html` (the 21 days), `reset-assessment.html` (scores on Day 1 and Day 21) and
+`blueprint.html` (the gift). They are free, need no account, and any day can be opened.
+
+- Answers are saved **only in the visitor's browser**, because the course promises that. They are not
+  in the database or the admin panel, and they don't follow someone to another device.
+- Change the wording in `js/reset-data.js` and `js/reset-assessment-data.js`.
+- `js/reset-tools.js` holds what people tap and slide each day; `js/reset-shared.js` holds the saving.
+
 ## 6. Profile photos
 
 Google sign-ins start with their Google profile photo and name automatically.
@@ -195,6 +208,8 @@ dashboard.html + js/dashboard.js   My Learning: streak, today's module, the two 
 journey.html + js/journey.js       A 7-day journey: preview/buy, check-in, 7 modules, completion
 challenge.html + js/challenge.js   The 21-day course: locked -> pay -> 21 modules in 4 stages
 js/module-player.js     One module, step by step, with breathing / timer / journal tools
+reset.html + js/reset.js           The Digital Life Reset: the journey page and each of its 21 days
+reset-assessment.html, blueprint.html   Its Day 1 / Day 21 assessment and its gift (section 5d)
 courses.html + js/course-page.js   Courses: the shop, buying, and the lessons with their tasks
 js/courses.js           Loading courses and showing prices
 js/admin-courses.js     Admin → Courses: the course editor and who has access
@@ -214,7 +229,7 @@ expert.html + js/expert.js         Weekly cohort call + 1:1 sessions with Murti
 profile.html + js/profile.js       Photo, streak + activity, details, data download/delete
 journeys.html        4 life areas, one 7-day journey each (public)
 privacy.html / terms.html          Privacy Notice (UK GDPR + DPDP Act) and Terms
-admin.html + js/admin.js           Admin: videos, free access, members, bookings, testimonials
+admin.html + js/admin.js           Admin panel: the sidebar and every section except Courses
 404.html              Branded not-found page
 js/boot.js             Runs first on every page: file:// warning, never-stuck loading screen
 asset/area-*.webp       One photo per life area (homepage + Journeys page). To change one, save a new
@@ -237,14 +252,18 @@ vercel.json              Zero-config static hosting settings for Vercel
 Vercel hosts the site and the server, but not MySQL, so the live site needs an online MySQL
 database first. The database on your computer can't be reached from the internet.
 
-1. Create an online MySQL database (for example Aiven, TiDB Cloud, or a hosting plan that allows
-   remote MySQL) and copy its connection address.
-2. Create the tables there: put its `DATABASE_URL` and `DATABASE_SSL=1` in a file called
-   `.env.live`, then run `node --env-file=.env.live dev/schema.mjs`.
+1. Create a free **TiDB Cloud Starter** database at https://tidbcloud.com (it speaks MySQL). Pick the
+   region nearest your visitors and keep the spending limit at 0. Press **Connect**, generate a
+   password and copy the connection string.
+2. Paste it after `DATABASE_URL=` in `.env.live` (with `DATABASE_SSL=1` below it), then run
+   `node --env-file=.env.live dev/schema.mjs` to create the tables.
 3. In Vercel → your project → Settings → **Environment Variables**, add the settings from
-   section 2. Don't add `ALLOW_TEST_PAYMENTS`.
+   section 2. Don't add `ALLOW_TEST_PAYMENTS`. In Settings → Functions, choose the region nearest
+   the database.
 4. Push to GitHub; Vercel deploys by itself (Framework Preset: **Other**, no build command).
 5. Sign up on the live site, then run `node --env-file=.env.live dev/make-admin.mjs your@email.com`.
+
+Vercel's free Hobby plan is for non-commercial use only. Move to Pro before taking real payments.
 
 Accounts and progress from the old Firebase version aren't copied across automatically.
 

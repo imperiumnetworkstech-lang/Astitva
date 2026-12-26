@@ -4,6 +4,7 @@ import { watchAuth } from "./auth.js";
 import { toast, PENDING_ASSESSMENT_KEY } from "./main.js";
 import { PILLARS, scoreBand } from "./life-assessment-data.js";
 import { getJourneysByArea } from "./journeys-data.js";
+import { pillarFlower, PETAL } from "./reset-shared.js";
 
 const $ = (id) => document.getElementById(id);
 let currentUser = null;
@@ -24,24 +25,8 @@ function render() {
   return renderResults();
 }
 
-// ---------------- The five-petal flower ----------------
-// One petal per pillar, clockwise from the top. grow(i) = petal length 0-1, cls(i) = its colour.
-const PETAL = "M0 0C-66-44-60-134 0-190C60-134 66-44 0 0Z";
-function flower({ grow = () => 1, cls = () => "", sub = null, label }) {
-  const parts = PILLARS.map((p, i) => {
-    const turn = i * 72, a = turn * Math.PI / 180;
-    const x = Math.round(Math.sin(a) * 212), y = Math.round(-Math.cos(a) * 212);
-    const side = Math.abs(x) < 5 ? "middle" : i === 1 || i === 4 ? (x > 0 ? "start" : "end") : "middle";
-    const ty = i === 0 ? y - (sub ? 22 : 0) : i === 2 || i === 3 ? y + 14 : y;
-    const tx = side === "start" ? x - 14 : side === "end" ? x + 14 : x;
-    return {
-      petals: `<path class="fp-ghost" d="${PETAL}" transform="rotate(${turn})"/><path class="fp ${cls(i)}" d="${PETAL}" transform="rotate(${turn}) scale(${grow(i)})"/>`,
-      text: `<text x="${tx}" y="${ty}" text-anchor="${side}" class="${cls(i)}">${escapeHtml(p.title)}${sub ? `<tspan class="fp-num" x="${tx}" dy="30">${sub(i)}</tspan>` : ""}</text>`
-    };
-  });
-  return `<svg class="flower" viewBox="-335 -262 670 510" role="img" aria-label="${escapeHtml(label)}">
-    ${parts.map(p => p.petals).join("")}<circle class="fp-core" r="15"/>${parts.map(p => p.text).join("")}</svg>`;
-}
+// One petal per pillar.
+const flower = (look) => pillarFlower(PILLARS.map(p => p.title), look);
 const goTo = (n) => { step = n; render(); window.scrollTo({ top: 0, behavior: "instant" }); };
 
 function renderIntro() {

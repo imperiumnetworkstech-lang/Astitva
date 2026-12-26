@@ -3,11 +3,11 @@ import { PRICING } from "./config.js";
 import { call, friendlyError } from "./api.js";
 import { watchAuth } from "./auth.js";
 import { liveStreak } from "./course-logic.js";
-import { toast } from "./main.js";
+import { toast, handleLogout } from "./main.js";
 import { LIFE_AREAS, JOURNEYS } from "./journeys-data.js";
 import { parseVideo } from "./videos.js";
 import { videoHtml } from "./module-player.js";
-import { refreshCourses } from "./admin-courses.js";
+import { refreshCourses, courseList } from "./admin-courses.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -38,55 +38,153 @@ function formatSlotDate(str) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+// ---------------- The panel: sidebar and sections ----------------
+const TITLES = Object.fromEntries([...document.querySelectorAll("[data-go]")].map(a => [a.dataset.go, a.querySelector("span").textContent]));
+const side = $("admSide"), menu = $("admMenu");
+let overview = null; // the last answer from admin.overview
+
+function openMenu(on) {
+  side.classList.toggle("open", on);
+  menu.setAttribute("aria-expanded", String(on));
+}
+function showSection(focus) {
+  const key = TITLES[location.hash.slice(1)] ? location.hash.slice(1) : "overview";
+  document.querySelectorAll(".adm-sec").forEach(s => { s.hidden = s.id !== `sec-${key}`; });
+  document.querySelectorAll("[data-go]").forEach(a => a.dataset.go === key ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("admTitle").textContent = TITLES[key];
+  document.title = `${TITLES[key]} — ASTITVA Admin`;
+  openMenu(false);
+  if (key === "overview") renderHome();
+  window.scrollTo(0, 0);
+  if (focus) $("admTitle").focus({ preventScroll: true });
+}
+window.addEventListener("hashchange", () => showSection(true));
+menu.addEventListener("click", () => openMenu(!side.classList.contains("open")));
+$("admShade").addEventListener("click", () => openMenu(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && side.classList.contains("open")) { openMenu(false); menu.focus(); } });
+$("admLogout").addEventListener("click", handleLogout);
+
 watchAuth(async (user) => {
-  if (!user || !user.access.admin) {
+  if (!user) { location.href = "login.html"; return; }
+  if (!user.access.admin) {
     $("pageLoader").style.display = "none";
     $("accessDenied").style.display = "block";
-    if (!user) $("adminLogin").style.display = "";
     return;
   }
+  $("admWho").textContent = user.displayName || user.email;
+  $("setAccount").innerHTML = `<div class="adm-line"><div><strong>${escapeHtml(user.displayName || "Admin")}</strong><span>${escapeHtml(user.email)}</span></div><a class="btn btn-sm" href="profile.html">Edit my details</a></div>`;
   await loadAdmin();
   $("pageLoader").style.display = "none";
-  $("adminContent").style.display = "block";
+  $("adminContent").style.display = "";
+  showSection(false);
 });
 
 async function loadAdmin() {
   await Promise.all([loadVideos(), loadOverview(), refreshCourses()]);
+  renderHome();
+}
+
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const money = (amount, currency) => new Intl.NumberFormat("en-GB", { style: "currency", currency, minimumFractionDigits: amount % 1 ? 2 : 0 }).format(amount);
+
+// What needs doing, across every section.
+function renderHome() {
+  if (!overview) return;
+  const days = JOURNEYS.reduce((n, j) => n + j.days.length, 0), drafts = courseList().filter(c => !c.published).length;
+  const todo = [
+    [waitingBookings(), "bookings", n => `${plural(n, "session request")} to confirm`],
+    [waitingTestimonials(), "testimonials", n => `${plural(n, "testimonial")} you can publish`],
+    [drafts, "courses", n => `${plural(n, "course")} still a draft`],
+    [videosLoaded ? days - savedVideos.size : 0, "videos", n => `${plural(n, "journey day")} without a video`]
+  ].filter(([n]) => n > 0);
+  $("homeTodo").innerHTML = todo.length
+    ? todo.map(([n, go, text]) => `<a class="adm-line" href="#${go}"><strong>${text(n)}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a>`).join("")
+    : `<p class="adm-none">Nothing is waiting. You're up to date.</p>`;
+  $("homeMembers").innerHTML = overview.users.slice(0, 5).map(u => `<div class="adm-line"><div><strong>${escapeHtml(u.displayName || "—")}</strong><span>${escapeHtml(u.email)}</span></div><span>${toDate(u.createdAt).toLocaleDateString("en-GB")}</span></div>`).join("");
+}
+const waitingBookings = () => overview.bookings.filter(b => b.status === "paid").length;
+const waitingTestimonials = () => overview.testimonials.filter(t => t.shareOk && !t.published).length;
+function setCount(key, n) {
+  $(`count-${key}`).textContent = n;
+  $(`count-${key}`).hidden = !n;
+}
+
+// ---------------- Payments and settings ----------------
+const PLAN_NAMES = { founding: "21-Day Journey (founding)", standard: "21-Day Journey" };
+function renderPayments(payments) {
+  const totals = {};
+  payments.filter(p => !p.isTest).forEach(p => { totals[p.currency] = (totals[p.currency] || 0) + p.amount; });
+  const list = Object.entries(totals).map(([c, n]) => money(n, c)).join(" + ");
+  $("payTotal").innerHTML = list ? `Received so far: <strong>${list}</strong>. Refunds are made in Razorpay and don't show here.` : "Money received through Razorpay will show here.";
+  const bought = (p) => p.kind === "journey" ? (JOURNEYS.find(j => j.slug === p.item) || { title: p.item }).title
+    : p.kind === "challenge" ? PLAN_NAMES[p.item] || p.item : p.kind === "expert" ? "1:1 session with Murti" : p.courseTitle || "Deleted course";
+  $("paymentsBody").innerHTML = payments.map(p => `
+    <tr>
+      <td>${p.email ? `${escapeHtml(p.name || "—")}<br><span class="form-hint">${escapeHtml(p.email)}</span>` : "Deleted account"}</td>
+      <td>${escapeHtml(bought(p))}</td>
+      <td>${money(p.amount, p.currency)}</td>
+      <td>${p.isTest ? `<span class="badge badge-lock">Test, no money</span>` : escapeHtml(p.paymentId || "—")}</td>
+      <td>${toDate(p.paidAt).toLocaleDateString("en-GB")}</td>
+    </tr>`).join("") || `<tr><td colspan="5" class="adm-none">No payments yet.</td></tr>`;
+}
+function renderSettings(setup) {
+  const pay = { live: ["On", "Real payments are being taken."], test: ["Test mode", "Razorpay is connected with test keys, so no real money moves."], off: ["Off", "Nobody can pay with a real card until the Razorpay keys are added."] }[setup.razorpay];
+  const services = [
+    ["Payments (Razorpay)", ...pay],
+    ["Emails", setup.email ? "On" : "Off", setup.email ? "Password links are sent by email." : "“Forgot password” emails can't be sent until an email account is connected."],
+    ["Continue with Google", setup.google ? "On" : "Off", setup.google ? "Members can sign in with Google." : "The button is hidden. Members sign in with email and password."]
+  ];
+  $("setServices").innerHTML = services.map(([name, state, about]) => `<div class="adm-line"><div><strong>${name}</strong><span>${about}</span></div><span class="badge ${state === "On" ? "badge-success" : state === "Off" ? "badge-lock" : "badge-warn"}">${state}</span></div>`).join("")
+    + `<p class="form-hint">These are switched on in the site's private settings file, not here, because they use secret keys.</p>`;
+  const prices = [["7-day journey", PRICING.journey], ["21-Day Journey, founding price", PRICING.founding], ["21-Day Journey", PRICING.standard], ["1:1 session with Murti", PRICING.expertSession]];
+  $("setPrices").innerHTML = prices.map(([name, p]) => `<div class="adm-line"><strong>${name}</strong><span>${money(p.amount, "GBP")}</span></div>`).join("")
+    + `<p class="form-hint">Prices of your own courses are set in <a href="#courses">Courses</a>.</p>`;
+}
+$("memberSearch").addEventListener("input", filterMembers);
+function filterMembers() {
+  const q = $("memberSearch").value.trim().toLowerCase();
+  $("usersTableBody").querySelectorAll("tr[data-find]").forEach(r => { r.hidden = !r.dataset.find.includes(q); });
 }
 
 async function loadOverview() {
-  const { users, bookings, testimonials, grants, foundingTaken, tastersTaken } = await call("admin.overview");
+  overview = await call("admin.overview");
+  const { users, bookings, testimonials, grants, payments, setup, foundingTaken, tastersTaken } = overview;
   const grantedEmails = new Set(grants.map(g => g.email));
   renderGrants(grants);
   renderBookings(bookings);
+  renderPayments(payments);
+  renderSettings(setup);
+  setCount("bookings", waitingBookings());
+  setCount("testimonials", waitingTestimonials());
 
   const count = (f) => users.filter(f).length;
   const journeysPurchased = users.reduce((sum, u) => sum + u.journeysOwned, 0);
 
-  $("adminStats").innerHTML = `
-    <div class="stat-pill"><div class="n">${users.length}</div><div class="l">Total Members</div></div>
-    <div class="stat-pill"><div class="n">${journeysPurchased}</div><div class="l">Journeys Purchased</div></div>
-    <div class="stat-pill"><div class="n">${foundingTaken}/${PRICING.founding.seatsTotal}</div><div class="l">Founding Seats</div></div>
-    <div class="stat-pill"><div class="n">${tastersTaken}/${PRICING.freeTaster.seatsTotal}</div><div class="l">Free Tasters Claimed</div></div>
-    <div class="stat-pill"><div class="n">${count(u => u.plan)}</div><div class="l">Enrolled (21-Day)</div></div>
-    <div class="stat-pill"><div class="n">${count(u => u.finished21)}</div><div class="l">Completed Day 21</div></div>
-  `;
+  $("adminStats").innerHTML = [
+    [users.length, "Members", "members"],
+    [journeysPurchased, "7-day journeys opened", "members"],
+    [count(u => u.plan), "On the 21 days", "members"],
+    [count(u => u.finished21), "Finished the 21 days", "members"],
+    [`${foundingTaken}/${PRICING.founding.seatsTotal}`, "Founding seats taken", "payments"],
+    [`${tastersTaken}/${PRICING.freeTaster.seatsTotal}`, "Free tasters taken", "bookings"]
+  ].map(([n, label, go]) => `<a class="adm-stat" href="#${go}"><strong>${n}</strong><span>${label}</span></a>`).join("");
 
   $("usersTableBody").innerHTML = users.map(u => {
     const joined = toDate(u.createdAt);
     return `
-      <tr>
+      <tr data-find="${escapeHtml(`${u.displayName || ""} ${u.email}`.toLowerCase()).replace(/"/g, "&quot;")}">
         <td>${escapeHtml(u.displayName || "—")}</td>
         <td>${escapeHtml(u.email || "—")}</td>
         <td>${u.role === "admin" ? `<span class="badge badge-warn">Admin</span>` : (grantedEmails.has(u.email) ? `<span class="badge badge-warn">Gifted</span>` : `<span class="badge badge-lock">Member</span>`)}</td>
         <td>${liveStreak(u.streak) ? `<i class="bi bi-fire" style="color:#E8590C;"></i> ${liveStreak(u.streak)}` : "—"}</td>
-        <td>${u.journeysOwned ? `<span class="badge badge-success">${u.journeysOwned} purchased</span>` : `<span class="badge badge-lock">none</span>`}</td>
+        <td>${u.journeysOwned ? `<span class="badge badge-success">${u.journeysOwned}</span>` : `<span class="badge badge-lock">none</span>`}</td>
         <td>${u.journeysDone || "—"}</td>
         <td>${u.plan ? `<span class="badge badge-success">${escapeHtml(u.plan)}</span>` : `<span class="badge badge-lock">no</span>`}</td>
         <td>${u.plan ? `${u.challengeDays} / 21` : "—"}</td>
         <td>${joined ? joined.toLocaleDateString("en-GB") : "—"}</td>
       </tr>`;
   }).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--ink-faint);">No members yet.</td></tr>`;
+  filterMembers();
 
   $("testimonialsGrid").innerHTML = testimonials.length
     ? testimonials.map(t => `
@@ -144,7 +242,7 @@ function renderBookings(bookings) {
           ${b.type === "taster" ? `<span class="badge badge-warn" style="margin-bottom:4px;">Free Taster</span><br>` : ""}
           ${escapeHtml(b.name)}<br>
           <span style="color:var(--ink-faint);font-size:.78rem;">${escapeHtml(b.email)}</span><br>
-          <button class="btn btn-sm bk-email-btn" type="button" style="margin-top:8px;"><i class="bi bi-envelope-fill icon-inline"></i>Send Email${emailSent ? " Again" : ""}</button>
+          ${b.email.includes("@") ? `<button class="btn btn-sm bk-email-btn" type="button" style="margin-top:8px;">${emailSent ? "Email again" : "Send email"}</button>` : ""}
           ${emailSent ? `<div class="form-hint" style="margin-top:4px;">Sent</div>` : ""}
         </td>
         <td>${escapeHtml(b.phone)}</td>
@@ -157,14 +255,14 @@ function renderBookings(bookings) {
           <select class="bk-status-select" style="padding:6px 8px;border-radius:6px;border:1px solid var(--border);font-size:.82rem;">
             ${BOOKING_STATUSES.map(s => `<option value="${s}" ${s === b.status ? "selected" : ""}>${s.replace("_", " ")}</option>`).join("")}
           </select>
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button class="btn btn-sm bk-save-btn" type="button">Save</button>
+            ${!b.paid ? `<button class="btn btn-sm btn-ghost bk-comp-btn" type="button">Give free</button>` : ""}
+          </div>
         </td>
         <td>${submitted ? submitted.toLocaleDateString("en-GB") : "—"}</td>
-        <td style="display:flex;flex-direction:column;gap:6px;">
-          <button class="btn btn-sm bk-save-btn" type="button">Save</button>
-          ${!b.paid ? `<button class="btn btn-sm bk-comp-btn" type="button">Grant Free</button>` : ""}
-        </td>
       </tr>`;
-  }).join("") : `<tr><td colspan="8" style="text-align:center;color:var(--ink-faint);">No session requests yet.</td></tr>`;
+  }).join("") : `<tr><td colspan="7" style="text-align:center;color:var(--ink-faint);">No session requests yet.</td></tr>`;
 
   document.querySelectorAll(".bk-save-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
@@ -175,6 +273,7 @@ function renderBookings(bookings) {
       try {
         await call("admin.booking", { id: bookingId, status });
         toast("Status updated.", "success");
+        await loadOverview();
       } catch (e) {
         toast("Couldn't update status.", "error");
       }

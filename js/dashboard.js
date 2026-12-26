@@ -11,6 +11,7 @@ import {
 } from "./course-logic.js";
 import { loadShelf, doneCount, priceLabel } from "./courses.js";
 import { affirmationsCardHtml, affirmationStatus, recordAffirmations, openAffirmations } from "./affirmations.js";
+import { KEYS, load } from "./reset-shared.js";
 
 const $ = (id) => document.getElementById(id);
 let userData = null, access = null;
@@ -254,7 +255,13 @@ function renderPicker(d) {
 }
 
 function renderSupport() {
+  const reset = load(KEYS.course, { done: {} }), days = Object.keys(reset.done).length; // kept on this device only
   $("supportArea").innerHTML = `
+    <a href="reset.html" class="support-card">
+      <span class="jr-ico"><i class="bi bi-phone"></i></span>
+      <span class="jr-text"><strong>The Digital Life Reset</strong><span>${days ? `${days} of 21 days complete on this device` : "21 days to take your attention back. Free."}</span></span>
+      <i class="bi bi-chevron-right jr-go"></i>
+    </a>
     <a href="expert.html" class="support-card">
       <span class="jr-ico"><i class="bi bi-camera-video-fill"></i></span>
       <span class="jr-text"><strong>Talk to Murti</strong><span>A private 1:1 video session — ${access.freeExpert ? "free for you" : "free 30-min taster for the first 10"}.</span></span>

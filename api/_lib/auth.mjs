@@ -95,11 +95,11 @@ export const open = {
     await throttle(`login-ip:${ctx.ip}`, 60, 15);
     await throttle(`login-email:${address}`, 100, 60);
     await throttle(key, 10, 15);
-    const user = await one("SELECT id, password_hash FROM users WHERE email = ?", [address]);
+    const user = await one("SELECT id, role, password_hash FROM users WHERE email = ?", [address]);
     if (!await passwordMatches(typeof b.password === "string" ? b.password.slice(0, 200) : "", user && user.password_hash)) fail(401, "wrong_login");
     await run("DELETE FROM login_attempts WHERE attempt_key = ?", [sha256(key)]);
     await startSession(ctx, user.id);
-    return {};
+    return { admin: user.role === "admin" };
   },
   async "auth.google"(ctx, b) {
     await throttle(`google:${ctx.ip}`, 60, 15);
@@ -117,7 +117,7 @@ export const open = {
       }
     }
     await startSession(ctx, user ? user.id : await addUser({ email: g.email, google_id: g.googleId, email_verified: 1, name: g.name || g.email.split("@")[0], photo: g.photo }));
-    return {};
+    return { admin: user?.role === "admin" };
   },
   async "auth.logout"(ctx) {
     const user = await currentUser(ctx);
@@ -152,7 +152,7 @@ export const open = {
       return r.user_id;
     });
     await startSession(ctx, userId);
-    return {};
+    return { admin: (await one("SELECT role FROM users WHERE id = ?", [userId])).role === "admin" };
   }
 };
 

@@ -134,6 +134,7 @@
         <a href="journeys.html">Journeys</a>
         <a href="courses.html">Courses</a>
         <a href="life-assessment.html">Life Assessment</a>
+        <a href="reset.html">Digital Life Reset</a>
         <a href="expert.html">Talk to an Expert</a>
       </div>
       <div>
@@ -171,10 +172,13 @@
   const course = (hash.match(/-course-([a-z0-9]{4,40})$/) || [])[1]; // came from a course's "Sign in to buy"
   const redirectTarget = () => course ? `courses.html#${course}` : "dashboard.html" + (plan ? `#${encodeURIComponent(plan)}` : "");
 
+  // Admins go to the admin panel, unless they were on their way to something.
+  const enter = (r) => { location.href = r.admin && !course && !plan ? "admin.html" : redirectTarget(); };
+
   const resetToken = (hash.match(/^reset-([\w-]{20,})$/) || [])[1]; // from a "set your password" link
 
-  // If already logged in, skip straight to the dashboard.
-  watchAuth(user => { if (user && !resetToken) location.href = redirectTarget(); }, () => showError(friendlyError({ code: "offline" })));
+  // If already logged in, skip straight in.
+  watchAuth(user => { if (user && !resetToken) enter(user.access); }, () => showError(friendlyError({ code: "offline" })));
 
   const tabLogin = document.getElementById("tabLogin");
   const tabSignup = document.getElementById("tabSignup");
@@ -249,8 +253,7 @@
     const btn = document.getElementById("liSubmit");
     setBusy(btn, true, "Log In");
     try {
-      await logIn(document.getElementById("liEmail").value.trim(), document.getElementById("liPassword").value);
-      location.href = redirectTarget();
+      enter(await logIn(document.getElementById("liEmail").value.trim(), document.getElementById("liPassword").value));
     } catch (err) {
       showError(friendlyError(err));
       setBusy(btn, false, "Log In");
@@ -264,8 +267,7 @@
     errBox.classList.remove("show");
     setBusy(googleBtn, true, "Continue with Google");
     try {
-      await googleAuth();
-      location.href = redirectTarget();
+      enter(await googleAuth());
     } catch (err) {
       setBusy(googleBtn, false, "Continue with Google");
       showError(friendlyError(err));
@@ -286,8 +288,7 @@
     const btn = document.getElementById("rsSubmit");
     setBusy(btn, true, "Save and Log In");
     try {
-      await setPassword(resetToken, document.getElementById("rsPassword").value);
-      location.href = "dashboard.html";
+      enter(await setPassword(resetToken, document.getElementById("rsPassword").value));
     } catch (err) {
       setBusy(btn, false, "Save and Log In");
       if (err.code === "link_expired") {

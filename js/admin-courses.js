@@ -16,6 +16,7 @@ const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 const COVERS = { "asset/area-self.webp": "Self", "asset/area-relationships.webp": "Relationships", "asset/area-purpose.webp": "Purpose", "asset/area-life.webp": "Life" };
 
 let courses = [], members = []; // members: who has (or had) access to which course
+export const courseList = () => courses;
 let draft = null;   // the course being edited
 let dirty = false;
 
@@ -95,7 +96,7 @@ function renderEditor() {
   const ownCover = !COVERS[draft.cover];
   $("courseEditor").innerHTML = `
     <form class="card ce" novalidate>
-      <h3>${draft.isNew ? "New course" : "Edit course"}</h3>
+      <h2>${draft.isNew ? "New course" : "Edit course"}</h2>
       <div class="form-group"><label for="ceTitle">Course name</label><input type="text" id="ceTitle" data-f="title" maxlength="90" value="${esc(draft.title)}" placeholder="e.g. Find Your Purpose"></div>
       <div class="form-group"><label for="ceSummary">One line about it</label><input type="text" id="ceSummary" data-f="summary" maxlength="160" value="${esc(draft.summary)}" placeholder="Shown on the course card"></div>
       <div class="form-group"><label for="ceAbout">Full description</label><textarea id="ceAbout" data-f="about" rows="4" maxlength="3000" placeholder="What it covers and who it's for">${esc(draft.about)}</textarea></div>

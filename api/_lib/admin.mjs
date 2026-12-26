@@ -3,15 +3,17 @@ import { rows, one, run, insert, transaction } from "./db.mjs";
 import { fail, str, int, email as readEmail, link, picture } from "./util.mjs";
 import { bookingOut, courseContent, coursesOut, foundingTaken, tastersTaken } from "./member.mjs";
 import { createLogin } from "./auth.mjs";
+import { mailReady } from "./mail.mjs";
 import { JOURNEYS } from "../../js/journeys-data.js";
 
+const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } = process.env;
 const STATUSES = ["pending_payment", "paid", "confirmed", "completed", "cancelled"];
 const courseId = (v) => /^[a-z0-9]{4,40}$/.test(v || "") ? v : fail(400, "bad_value");
 const changed = (r) => r.affectedRows ? {} : fail(404, "not_found");
 
 export const admin = {
   async "admin.overview"() {
-    const [users, bookings, testimonials, grants, founding, tasters] = await Promise.all([
+    const [users, bookings, testimonials, grants, payments, founding, tasters] = await Promise.all([
       rows(`SELECT u.id, u.name AS displayName, u.email, u.role, u.created_at AS createdAt, u.streak_current, u.streak_best, u.streak_last_day,
           (SELECT COUNT(*) FROM journeys j WHERE j.user_id = u.id) AS journeysOwned,
           (SELECT COUNT(*) FROM journeys j WHERE j.user_id = u.id AND j.completed_at IS NOT NULL) AS journeysDone,
@@ -22,11 +24,14 @@ export const admin = {
       rows("SELECT * FROM bookings ORDER BY created_at DESC"),
       rows("SELECT t.id, t.text, t.day, t.journey_title AS journeyTitle, t.share_ok AS shareOk, t.published_at IS NOT NULL AS published, u.name AS displayName, u.email FROM testimonials t JOIN users u ON u.id = t.user_id ORDER BY t.created_at DESC"),
       rows("SELECT email, journeys, challenge, expert, skip_order AS skipOrder, note, created_at AS createdAt FROM free_access ORDER BY created_at DESC"),
+      rows(`SELECT p.kind, p.item, p.amount, p.currency, p.payment_id AS paymentId, p.is_test AS isTest, p.paid_at AS paidAt, u.name, u.email, c.title AS courseTitle
+        FROM payments p LEFT JOIN users u ON u.id = p.user_id LEFT JOIN courses c ON p.kind = 'course' AND c.id = p.item WHERE p.status = 'paid' ORDER BY p.paid_at DESC`),
       foundingTaken(), tastersTaken()
     ]);
     return {
       users: users.map(({ streak_current, streak_best, streak_last_day, ...u }) => ({ ...u, streak: { current: streak_current, best: streak_best, lastDay: streak_last_day } })),
-      bookings: bookings.map(bookingOut), testimonials, grants, foundingTaken: founding, tastersTaken: tasters
+      bookings: bookings.map(bookingOut), testimonials, grants, payments, foundingTaken: founding, tastersTaken: tasters,
+      setup: { razorpay: !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET ? "off" : RAZORPAY_KEY_ID.startsWith("rzp_test") ? "test" : "live", email: mailReady(), google: !!process.env.GOOGLE_CLIENT_ID }
     };
   },
 

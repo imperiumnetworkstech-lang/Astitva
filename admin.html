@@ -17,71 +17,71 @@
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
-<body>
+<body class="adm">
 <div class="page-loader" id="pageLoader" role="status" aria-label="Loading"><img class="loader-logo" src="asset/logo-mark.webp" alt=""><div class="loader-bar"></div></div>
 
-<nav class="nav">
-  <div class="nav-inner">
-    <a href="index.html" class="brand" aria-label="ASTITVA home">
-      <img src="asset/logo-mark.webp" alt="" class="brand-logo" width="46" height="46">
-      <span class="brand-text">
-        <span class="brand-mark">ASTITVA</span>
-        <span class="brand-tag">Admin</span>
-      </span>
-    </a>
-    <ul class="nav-links" id="navLinks">
-      <li><a href="index.html">Home</a></li>
-      <li><a href="dashboard.html">My Program</a></li>
-      <li><a href="admin.html" class="active">Admin</a></li>
-    </ul>
-    <div class="nav-actions">
-      <div id="navAuthSlot" style="display:flex;gap:10px;align-items:center;"></div>
-      <button class="nav-toggle" id="navToggle" aria-label="Menu"><i class="bi bi-list"></i></button>
+<main id="accessDenied" class="empty-state" style="display:none;">
+  <h1>Admins only</h1>
+  <p>This account isn't an admin.</p>
+  <a href="dashboard.html" class="btn">Go to My Learning</a>
+</main>
+
+<div class="adm-shell" id="adminContent" style="display:none;">
+  <aside class="adm-side" id="admSide">
+    <a href="#overview" class="adm-brand"><img src="asset/logo-mark.webp" alt="" width="44" height="44"><span><strong>ASTITVA</strong><small>Admin</small></span></a>
+    <nav class="adm-nav" aria-label="Admin">
+      <a href="#overview" data-go="overview"><i class="bi bi-grid-1x2" aria-hidden="true"></i><span>Overview</span><b class="adm-count" id="count-overview" hidden></b></a>
+      <a href="#courses" data-go="courses"><i class="bi bi-collection-play" aria-hidden="true"></i><span>Courses</span><b class="adm-count" id="count-courses" hidden></b></a>
+      <a href="#videos" data-go="videos"><i class="bi bi-camera-video" aria-hidden="true"></i><span>Journey videos</span><b class="adm-count" id="count-videos" hidden></b></a>
+      <a href="#members" data-go="members"><i class="bi bi-people" aria-hidden="true"></i><span>Members</span><b class="adm-count" id="count-members" hidden></b></a>
+      <a href="#bookings" data-go="bookings"><i class="bi bi-calendar-check" aria-hidden="true"></i><span>1:1 sessions</span><b class="adm-count" id="count-bookings" hidden></b></a>
+      <a href="#payments" data-go="payments"><i class="bi bi-credit-card" aria-hidden="true"></i><span>Payments</span><b class="adm-count" id="count-payments" hidden></b></a>
+      <a href="#access" data-go="access"><i class="bi bi-gift" aria-hidden="true"></i><span>Free access</span><b class="adm-count" id="count-access" hidden></b></a>
+      <a href="#testimonials" data-go="testimonials"><i class="bi bi-chat-quote" aria-hidden="true"></i><span>Testimonials</span><b class="adm-count" id="count-testimonials" hidden></b></a>
+      <a href="#settings" data-go="settings"><i class="bi bi-gear" aria-hidden="true"></i><span>Settings</span><b class="adm-count" id="count-settings" hidden></b></a>
+    </nav>
+    <div class="adm-foot">
+      <a href="index.html" target="_blank" rel="noopener"><i class="bi bi-globe2" aria-hidden="true"></i><span>View website</span></a>
+      <a href="dashboard.html" target="_blank" rel="noopener"><i class="bi bi-eye" aria-hidden="true"></i><span>See it as a member</span></a>
+      <button type="button" id="admLogout"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Log out</span></button>
     </div>
-  </div>
-</nav>
+  </aside>
+  <div class="adm-shade" id="admShade"></div>
 
-<header class="dash-header">
-  <div class="container">
-    <span class="eyebrow">Admin Dashboard</span>
-    <h1>Pilot Overview</h1>
-    <p>Founding cohort progress, member activity and testimonials — for the London pilot team only.</p>
-    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:20px;" id="adminStats"></div>
-  </div>
-</header>
+  <main class="adm-main">
+    <header class="adm-top">
+      <button type="button" class="icon-btn adm-menu" id="admMenu" aria-label="Menu" aria-expanded="false" aria-controls="admSide"><i class="bi bi-list"></i></button>
+      <h1 id="admTitle" tabindex="-1">Overview</h1>
+      <span class="adm-who" id="admWho"></span>
+    </header>
 
-<main class="section" id="adminMain">
-  <div class="container">
-    <div id="accessDenied" style="display:none;" class="empty-state">
-      <h2>Admins only</h2>
-      <p>This page is restricted to the ASTITVA pilot team.</p>
-      <a href="login.html" class="btn" id="adminLogin" style="display:none;">Log in</a>
-      <a href="dashboard.html" class="btn">Back to My Program</a>
-    </div>
-
-    <div id="adminContent" style="display:none;">
+    <section class="adm-sec" id="sec-overview" hidden>
+      <div class="adm-stats" id="adminStats"></div>
+      <div class="adm-cols">
+        <div><h2>Waiting for you</h2><div id="homeTodo"></div></div>
+        <div><h2>Newest members</h2><div id="homeMembers"></div></div>
+      </div>
+    </section>
+    <section class="adm-sec" id="sec-courses" hidden>
       <div class="ac-head">
-        <div><h2 style="font-size:1.4rem;">Courses</h2>
-        <p style="max-width:560px;margin:0;">Build a course from your videos, add tasks, set a price and publish. Only people who buy it, or whom you give it to, can open the lessons.</p></div>
+        <p class="adm-lead">Build a course from your videos, add tasks, set a price and publish. Only people who buy it, or whom you give it to, can open the lessons.</p>
         <button class="btn" type="button" id="courseNew">New course</button>
       </div>
       <div id="courseEditor"></div>
       <div id="coursesList"></div>
       <div id="courseAccess" style="display:none;">
-        <h3 style="margin-top:30px;">Who has access</h3>
+        <h2>Who has access</h2>
         <form id="accessForm" class="ac-give">
           <div class="form-group"><label for="caEmail">Give a member a course for free</label><input type="email" id="caEmail" required placeholder="Their email on ASTITVA"></div>
           <div class="form-group"><label for="caCourse">Course</label><select id="caCourse"></select></div>
           <button class="btn" type="submit" id="caSubmit">Give access</button>
         </form>
-        <div style="overflow-x:auto;">
-          <table class="table"><thead><tr><th>Member</th><th>Course</th><th>Paid</th><th>Date</th><th></th></tr></thead><tbody id="purchasesBody"></tbody></table>
-        </div>
+        <div class="adm-table"><table class="table"><thead><tr><th>Member</th><th>Course</th><th>Paid</th><th>Date</th><th></th></tr></thead><tbody id="purchasesBody"></tbody></table></div>
       </div>
-
-      <h2 style="font-size:1.4rem;margin-top:50px;">7-day journey videos</h2>
-      <p style="max-width:640px;">Keep the video in Google Drive and paste its link here. It plays in that day's lesson straight away.</p>
-      <div class="card" style="margin-bottom:18px;">
+    </section>
+    <section class="adm-sec" id="sec-videos" hidden>
+      <p class="adm-lead">Videos for the 7-day journeys. Keep the video in Google Drive and paste its link here. It plays in that day's lesson straight away.</p>
+      <div class="card">
         <form id="videoForm">
           <div class="video-form-row">
             <div class="form-group"><label for="vdJourney">Journey</label><select id="vdJourney"></select></div>
@@ -96,16 +96,23 @@
           <button type="submit" class="btn" id="vdSubmit">Save video</button>
         </form>
       </div>
-      <div style="overflow-x:auto;margin-bottom:50px;">
-        <table class="table">
-          <thead><tr><th>Journey</th><th>Day</th><th>Video</th><th>Updated</th><th></th></tr></thead>
-          <tbody id="videosTableBody"></tbody>
-        </table>
-      </div>
-
-      <h2 style="font-size:1.4rem;">Free access for friends</h2>
-      <p style="max-width:640px;">Anyone can sign up on their own. Use this to give someone free access — and, if you like, create their login for them. When they sign in with that email (Google or email &amp; password), it's already unlocked — no payment screens. They still go one module a day, and 7 days before 21 unless you tick the last box.</p>
-      <div class="card" style="margin-bottom:18px;">
+      <div class="adm-table"><table class="table"><thead><tr><th>Journey</th><th>Day</th><th>Video</th><th>Updated</th><th></th></tr></thead><tbody id="videosTableBody"></tbody></table></div>
+    </section>
+    <section class="adm-sec" id="sec-members" hidden>
+      <div class="form-group adm-search"><label for="memberSearch">Find a member</label><input type="search" id="memberSearch" placeholder="Name or email" autocomplete="off"></div>
+      <div class="adm-table"><table class="table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Streak</th><th>7-day journeys</th><th>Journeys done</th><th>21-day plan</th><th>21-day progress</th><th>Joined</th></tr></thead><tbody id="usersTableBody"></tbody></table></div>
+    </section>
+    <section class="adm-sec" id="sec-bookings" hidden>
+      <p class="adm-lead">Requests for a 1:1 session with Murti. Sending the email marks the session as confirmed on the member's page.</p>
+      <div class="adm-table"><table class="table"><thead><tr><th>Requested by</th><th>Phone</th><th>Preferred slot</th><th>Message</th><th>Payment</th><th>Status</th><th>Submitted</th></tr></thead><tbody id="bookingsTableBody"></tbody></table></div>
+    </section>
+    <section class="adm-sec" id="sec-payments" hidden>
+      <p class="adm-lead" id="payTotal"></p>
+      <div class="adm-table"><table class="table"><thead><tr><th>Member</th><th>Bought</th><th>Amount</th><th>Payment number</th><th>Date</th></tr></thead><tbody id="paymentsBody"></tbody></table></div>
+    </section>
+    <section class="adm-sec" id="sec-access" hidden>
+      <p class="adm-lead">Give someone the site for free by email. When they sign in with that email it's already unlocked, with no payment screens. They still go one module a day, and do 7 days before the 21 unless you tick the last box.</p>
+      <div class="card">
         <form id="grantForm">
           <div class="form-group"><label for="grEmail">Their email</label><input type="email" id="grEmail" required inputmode="email" placeholder="friend@gmail.com"></div>
           <div class="grant-options">
@@ -121,80 +128,22 @@
           <div id="grLink"></div>
         </form>
       </div>
-      <div style="overflow-x:auto;margin-bottom:50px;">
-        <table class="table">
-          <thead><tr><th>Email</th><th>Free</th><th>Note</th><th>Added</th><th></th></tr></thead>
-          <tbody id="grantsTableBody"></tbody>
-        </table>
-      </div>
-
-      <h2 style="font-size:1.4rem;">Members</h2>
-      <div style="overflow-x:auto;margin-bottom:50px;">
-        <table class="table" id="usersTable">
-          <thead>
-            <tr>
-              <th>Name</th><th>Email</th><th>Role</th><th>Streak</th><th>Journeys Bought</th><th>Journeys Done</th><th>Enrolled</th><th>Alignment Days</th><th>Joined</th>
-            </tr>
-          </thead>
-          <tbody id="usersTableBody"></tbody>
-        </table>
-      </div>
-
-      <h2 style="font-size:1.4rem;">Expert Session Requests</h2>
-      <div style="overflow-x:auto;margin-bottom:50px;">
-        <table class="table" id="bookingsTable">
-          <thead>
-            <tr>
-              <th>Requested By</th><th>Phone</th><th>Preferred Slot</th><th>Message</th><th>Payment</th><th>Status</th><th>Submitted</th><th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="bookingsTableBody"></tbody>
-        </table>
-      </div>
-
-      <h2 style="font-size:1.4rem;">Testimonials</h2>
+      <div class="adm-table"><table class="table"><thead><tr><th>Email</th><th>Free</th><th>Note</th><th>Added</th><th></th></tr></thead><tbody id="grantsTableBody"></tbody></table></div>
+    </section>
+    <section class="adm-sec" id="sec-testimonials" hidden>
+      <p class="adm-lead">What members wrote about their experience. Only ones they agreed to share can go on the homepage.</p>
       <div class="grid grid-3" id="testimonialsGrid"></div>
-    </div>
-  </div>
-</main>
-
-<footer class="footer">
-  <div class="container">
-    <div class="footer-grid">
-      <div>
-        <a href="index.html" class="footer-brand"><img src="asset/logo-mark.webp" alt="" width="54" height="54" loading="lazy"><span class="brand-mark">ASTITVA</span></a>
-        <p style="color:#C9D9D4;font-size:.88rem;margin-top:10px;max-width:280px;">A Way of Living. Life education, not therapy — eight minutes a day, built by founder Murti Kerkar, author of <em>Truth</em>.</p>
-      </div>
-      <div>
-        <h4>Explore</h4>
-        <a href="index.html">Home</a>
-        <a href="journeys.html">Journeys</a>
-        <a href="courses.html">Courses</a>
-        <a href="life-assessment.html">Life Assessment</a>
-        <a href="expert.html">Talk to an Expert</a>
-      </div>
-      <div>
-        <h4>Account</h4>
-        <a href="login.html">Log in</a>
-        <a href="login.html#signup">Get started</a>
-        <a href="dashboard.html">My learning</a>
-        <a href="profile.html">My profile</a>
-      </div>
-      <div>
-        <h4>Legal</h4>
-        <a href="privacy.html">Privacy Policy</a>
-        <a href="terms.html">Terms &amp; Conditions</a>
-      </div>
-    </div>
-    <div class="crisis-box">
-      <strong>Not a substitute for care.</strong> ASTITVA is life education, not therapy or medical treatment. If you're in crisis or need urgent support, please contact <strong>NHS 111</strong> or <strong>Samaritans on 116 123</strong> (UK, free, 24/7).
-    </div>
-    <div class="footer-bottom">
-      <span>© <span data-year></span> ASTITVA. All rights reserved.</span>
-      <span>Admin area · London Pilot</span>
-    </div>
-  </div>
-</footer>
+    </section>
+    <section class="adm-sec" id="sec-settings" hidden>
+      <h2>Connected services</h2>
+      <div id="setServices"></div>
+      <h2>Prices</h2>
+      <div id="setPrices"></div>
+      <h2>Your account</h2>
+      <div id="setAccount"></div>
+    </section>
+  </main>
+</div>
 
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/admin.js"></script>
