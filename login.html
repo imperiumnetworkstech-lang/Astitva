@@ -10,13 +10,8 @@
 <meta property="og:image" content="asset/og-image.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js">
-<link rel="modulepreload" href="js/firebase-config.js">
+<link rel="modulepreload" href="js/api.js">
 <link rel="modulepreload" href="js/main.js">
 <script src="js/boot.js"></script>
 <link rel="stylesheet" href="css/styles.css">
@@ -35,6 +30,7 @@
     <ul class="nav-links" id="navLinks">
       <li><a href="index.html">Home</a></li>
       <li><a href="journeys.html">Journeys</a></li>
+      <li><a href="courses.html">Courses</a></li>
       <li><a href="life-assessment.html">Life Assessment</a></li>
     </ul>
     <div class="nav-actions">
@@ -59,14 +55,16 @@
     <div id="formError" class="form-error"></div>
     <div id="formSuccess" class="form-success"></div>
 
+    <div id="googleArea" hidden>
     <button type="button" class="btn btn-google btn-block btn-lg" id="googleBtn">
       <svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span class="btn-label">Continue with Google</span>
     </button>
     <p class="form-hint center" style="margin:10px 0 0;" id="googleHint">Your name and photo come straight from Google — nothing to type.</p>
 
     <div class="or-divider"><span>or use email</span></div>
+    </div>
 
-    <div class="auth-tabs">
+    <div class="auth-tabs" id="authTabs">
       <button type="button" class="auth-tab" id="tabLogin">Log in</button>
       <button type="button" class="auth-tab" id="tabSignup">Create account</button>
     </div>
@@ -89,7 +87,7 @@
         <input type="checkbox" id="suConsent" required>
         <span style="font-weight:500;font-size:.85rem;">I'm 18 or older and agree to the <a href="terms.html" target="_blank" style="color:var(--terracotta);">Terms</a> and the <a href="privacy.html" target="_blank" style="color:var(--terracotta);">Privacy Notice</a>. I understand ASTITVA is life education, not therapy.</span>
       </label>
-      <button type="submit" class="btn btn-primary btn-block btn-lg" id="suSubmit">
+      <button type="submit" class="btn btn-block btn-lg" id="suSubmit">
         <span class="btn-label">Create Account</span>
       </button>
     </form>
@@ -104,10 +102,19 @@
         <label for="liPassword">Password</label>
         <div class="pw-wrap"><input type="password" id="liPassword" required autocomplete="current-password" placeholder="Your password"><button type="button" class="pw-toggle" data-for="liPassword" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye"></i></button></div>
       </div>
-      <button type="submit" class="btn btn-primary btn-block btn-lg" id="liSubmit">
+      <button type="submit" class="btn btn-block btn-lg" id="liSubmit">
         <span class="btn-label">Log In</span>
       </button>
       <p style="text-align:center;margin-top:14px;"><a href="#" id="forgotLink" style="font-size:.85rem;color:var(--ink-soft);font-weight:600;">Forgot your password?</a></p>
+    </form>
+
+    <!-- Opened from a "set your password" link -->
+    <form id="resetForm" style="display:none;">
+      <div class="form-group">
+        <label for="rsPassword">New password</label>
+        <div class="pw-wrap"><input type="password" id="rsPassword" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters"><button type="button" class="pw-toggle" data-for="rsPassword" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye"></i></button></div>
+      </div>
+      <button type="submit" class="btn btn-block btn-lg" id="rsSubmit"><span class="btn-label">Save and Log In</span></button>
     </form>
 
     <p class="form-hint center" style="margin-top:18px;">Creating an account is free. 7-day journeys are £47 — you only pay when you begin one. <a href="privacy.html" style="color:var(--terracotta);">How we use your data</a></p>
@@ -125,6 +132,7 @@
         <h4>Explore</h4>
         <a href="index.html">Home</a>
         <a href="journeys.html">Journeys</a>
+        <a href="courses.html">Courses</a>
         <a href="life-assessment.html">Life Assessment</a>
         <a href="expert.html">Talk to an Expert</a>
       </div>
@@ -153,21 +161,20 @@
 
 <script type="module" src="js/main.js"></script>
 <script type="module">
-  import { signUp, logIn, googleAuth, completeRedirectSignIn, initOneTap, isInAppBrowser, resetPassword, friendlyAuthError, watchAuth } from "./js/auth.js";
+  import { signUp, logIn, googleAuth, prepareGoogle, isInAppBrowser, forgotPassword, setPassword, friendlyError, watchAuth } from "./js/auth.js";
 
   // Hash-based routing (e.g. #signup, #signup-founding) — query strings get
   // stripped by some static hosts' clean-URL redirects, hashes always survive.
   const hash = location.hash.replace("#", "");
   const mode = hash.startsWith("signup") ? "signup" : (hash.startsWith("login") ? "login" : null);
   const plan = hash.includes("founding") ? "founding" : (hash.includes("standard") ? "standard" : null);
-  const redirectTarget = () => "dashboard.html" + (plan ? `#${encodeURIComponent(plan)}` : "");
+  const course = (hash.match(/-course-([a-z0-9]{4,40})$/) || [])[1]; // came from a course's "Sign in to buy"
+  const redirectTarget = () => course ? `courses.html#${course}` : "dashboard.html" + (plan ? `#${encodeURIComponent(plan)}` : "");
 
-  // If already logged in, skip straight to dashboard. While a form is mid-submit,
-  // the auth state fires before signUp() has saved the name and user doc —
-  // let the submit handler do the redirect once that's finished.
-  let submitting = false;
-  let signedIn = false;
-  watchAuth(user => { signedIn = !!user; if (user && !submitting) location.href = redirectTarget(); });
+  const resetToken = (hash.match(/^reset-([\w-]{20,})$/) || [])[1]; // from a "set your password" link
+
+  // If already logged in, skip straight to the dashboard.
+  watchAuth(user => { if (user && !resetToken) location.href = redirectTarget(); }, () => showError(friendlyError({ code: "offline" })));
 
   const tabLogin = document.getElementById("tabLogin");
   const tabSignup = document.getElementById("tabSignup");
@@ -223,7 +230,6 @@
     errBox.classList.remove("show");
     const btn = document.getElementById("suSubmit");
     setBusy(btn, true, "Create Account");
-    submitting = true;
     try {
       await signUp(
         document.getElementById("suName").value.trim(),
@@ -232,8 +238,7 @@
       );
       location.href = redirectTarget();
     } catch (err) {
-      submitting = false;
-      showError(friendlyAuthError(err));
+      showError(friendlyError(err));
       setBusy(btn, false, "Create Account");
     }
   });
@@ -243,68 +248,67 @@
     errBox.classList.remove("show");
     const btn = document.getElementById("liSubmit");
     setBusy(btn, true, "Log In");
-    submitting = true;
     try {
       await logIn(document.getElementById("liEmail").value.trim(), document.getElementById("liPassword").value);
       location.href = redirectTarget();
     } catch (err) {
-      submitting = false;
-      showError(friendlyAuthError(err));
+      showError(friendlyError(err));
       setBusy(btn, false, "Log In");
     }
   });
 
+  // Google sign-in appears once GOOGLE_CLIENT_ID is set (README.md, section 2).
+  prepareGoogle().then(on => { document.getElementById("googleArea").hidden = !on || !!resetToken; }).catch(() => {});
   const googleBtn = document.getElementById("googleBtn");
   googleBtn.addEventListener("click", async () => {
     errBox.classList.remove("show");
-    submitting = true;
     setBusy(googleBtn, true, "Continue with Google");
     try {
-      const user = await googleAuth();
-      if (user) location.href = redirectTarget(); // null = redirecting to Google instead
+      await googleAuth();
+      location.href = redirectTarget();
     } catch (err) {
-      submitting = false;
       setBusy(googleBtn, false, "Continue with Google");
-      if (googleUnavailable(err)) return;
-      showError(friendlyAuthError(err));
+      showError(friendlyError(err));
     }
   });
 
-  // Google sign-in only works on web addresses listed in Firebase → Authentication →
-  // Settings → Authorized domains. On any other address, say which one is blocked and
-  // point the visitor at email sign-in, which works everywhere. The button stays usable.
-  function googleUnavailable(err) {
-    const code = err && err.code;
-    if (code !== "auth/unauthorized-domain" && code !== "auth/operation-not-allowed" && code !== "auth/configuration-not-found") return false;
-    console.warn(`[ASTITVA] Google sign-in refused on "${location.hostname}" (${code}). See README.md, section 2.`);
-    document.getElementById("googleHint").textContent = code === "auth/unauthorized-domain"
-      ? `Google sign-in isn't allowed on ${location.hostname} yet. Please use your email below for now.`
-      : "Google sign-in isn't switched on yet. Please use your email below for now.";
-    showTab(mode === "login" ? "login" : "signup");
-    document.getElementById(mode === "login" ? "liEmail" : "suName").focus();
-    return true;
+  // ---- Choosing a new password ----
+  const resetForm = document.getElementById("resetForm");
+  if (resetToken) {
+    document.getElementById("authTitle").textContent = "Choose your password";
+    document.getElementById("authSub").textContent = "You'll be logged in straight after.";
+    document.getElementById("authTabs").style.display = "none";
+    signupForm.style.display = loginForm.style.display = "none";
+    resetForm.style.display = "block";
   }
-
-  // Returning from the redirect fallback (popup was blocked).
-  submitting = true;
-  completeRedirectSignIn()
-    .then(user => {
-      submitting = false;
-      if (user || signedIn) location.href = redirectTarget();
-    })
-    .catch(err => { submitting = false; if (!googleUnavailable(err)) showError(friendlyAuthError(err)); });
-
-  initOneTap(() => { location.href = redirectTarget(); });
+  resetForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("rsSubmit");
+    setBusy(btn, true, "Save and Log In");
+    try {
+      await setPassword(resetToken, document.getElementById("rsPassword").value);
+      location.href = "dashboard.html";
+    } catch (err) {
+      setBusy(btn, false, "Save and Log In");
+      if (err.code === "link_expired") {
+        resetForm.style.display = "none";
+        document.getElementById("authTabs").style.display = "";
+        showTab("login");
+      }
+      showError(friendlyError(err));
+    }
+  });
+  window.addEventListener("hashchange", () => { if (location.hash.startsWith("#reset-")) location.reload(); });
 
   document.getElementById("forgotLink").addEventListener("click", async (e) => {
     e.preventDefault();
     const email = document.getElementById("liEmail").value.trim();
-    if (!email) { showError("Enter your email above first, then click 'Forgot your password?'"); return; }
+    if (!email) { showError("Enter your email above first, then tap \"Forgot your password?\""); return; }
     try {
-      await resetPassword(email);
-      showSuccessMsg("Password reset email sent — check your inbox.");
+      const { emailed } = await forgotPassword(email);
+      showSuccessMsg(emailed ? "If that email has an account, a link to set a new password is on its way. Check your inbox." : "Email isn't set up yet. The link is in the window where the site is running.");
     } catch (err) {
-      showError(friendlyAuthError(err));
+      showError(friendlyError(err));
     }
   });
 </script>

@@ -1,12 +1,14 @@
 // ===================== 7-Day Journey course page =====================
 // overview (buy) -> starting-point check-in -> 7 modules, one per day -> reflection -> complete
-import { db, doc, getDoc, updateDoc, serverTimestamp, arrayUnion, PRICING } from "./firebase-config.js";
-import { watchAuth, ensureUserDoc, ensureConsent } from "./auth.js";
+import { PRICING } from "./config.js";
+import { call, friendlyError } from "./api.js";
+import { watchAuth, refreshMe, ensureConsent } from "./auth.js";
 import { toast } from "./main.js";
 import { getJourney, getArea, AREA_ASSESSMENTS, RECOMMENDATIONS, NOTICE_OPTIONS } from "./journeys-data.js";
-import { openCheckout } from "./payment.js";
-import { courseState, nextStreak, liveStreak, msUntilMidnight, loadGrant, accessFor, JOURNEY_MODULES } from "./course-logic.js";
+import { buy, WAITING_MESSAGE } from "./payment.js";
+import { courseState, liveStreak, dayKey, msUntilMidnight, JOURNEY_MODULES } from "./course-logic.js";
 import { mountPlayer, celebrationHtml } from "./module-player.js";
+import { loadJourneyVideos } from "./videos.js";
 import { getActivity } from "./activities-data.js";
 import { affirmationStatus, recordAffirmations } from "./affirmations.js";
 
@@ -14,6 +16,7 @@ const $ = (id) => document.getElementById(id);
 
 let currentUser = null, userData = null, access = null;
 let journey = null, area = null;
+let videos = {}; // { day: link } added in admin.html -> Videos
 
 function escapeHtml(str) {
   const d = document.createElement("div");
@@ -38,7 +41,7 @@ window.addEventListener("hashchange", () => location.reload());
 watchAuth(async (user) => {
   journey = getJourney(slug);
   if (!journey) {
-    view(`<div class="empty-state"><h2>Journey not found</h2><a href="dashboard.html" class="btn btn-outline">Back to My Learning</a></div>`);
+    view(`<div class="empty-state"><h2>Journey not found</h2><a href="dashboard.html" class="btn">Back to My Learning</a></div>`);
     $("pageLoader").style.display = "none";
     return;
   }
@@ -52,24 +55,18 @@ watchAuth(async (user) => {
   }
 
   currentUser = user;
-  // Profile and free-access grant in parallel — each round trip is ~0.4s.
-  const [snap, grant] = await Promise.all([ensureUserDoc(user), loadGrant(user)]);
-  await ensureConsent(user, snap.data());
-  access = accessFor(user, grant);
-  userData = snap.data() || {};
+  userData = user;
+  access = user.access;
+  await ensureConsent(user);
+  videos = await loadJourneyVideos(journey.slug);
   render();
   $("pageLoader").style.display = "none";
 });
 
-async function reloadUser() {
-  const snap = await getDoc(doc(db, "users", currentUser.uid));
-  userData = snap.data() || {};
-}
-async function saveJourneyField(fields, extra = {}) {
-  const prefixed = { ...extra };
-  Object.keys(fields).forEach(k => { prefixed[`journeys.${journey.slug}.${k}`] = fields[k]; });
-  await updateDoc(doc(db, "users", currentUser.uid), prefixed);
-  await reloadUser();
+// Saves one step of this journey, then loads what the server now has.
+async function save(step, details = {}) {
+  await call(`journey.${step}`, { journey: journey.slug, ...details });
+  userData = currentUser = await refreshMe();
 }
 function getState() {
   return (userData.journeys && userData.journeys[journey.slug]) || null;
@@ -110,10 +107,10 @@ function renderOverview(user) {
 
     <div class="card buy-card">
       ${user ? `
-        <button class="btn btn-primary btn-block btn-lg" id="beginBtn" type="button"><span class="btn-label">${free ? "Begin this journey" : `Begin this journey — £${price}`}</span></button>
+        <button class="btn btn-block btn-lg" id="beginBtn" type="button"><span class="btn-label">${free ? "Begin this journey" : `Begin this journey — £${price}`}</span></button>
         <p class="form-hint center" style="margin:10px 0 0;">${free ? "Unlocked for you — no payment needed." : "One-time payment · No subscription · 14-day UK cancellation right applies, see Terms."}</p>
       ` : `
-        <a href="login.html#signup" class="btn btn-primary btn-block btn-lg">Sign in to begin</a>
+        <a href="login.html#signup" class="btn btn-block btn-lg">Sign in to begin</a>
         <p class="form-hint center" style="margin:10px 0 0;">Continue with Google in one tap. £${price}, one-time.</p>
       `}
     </div>
@@ -140,25 +137,24 @@ function renderOverview(user) {
   `);
 
   if (!user) return;
-  $("beginBtn").addEventListener("click", () => {
-    if (free) {
-      saveJourneyField({ paid: true, paymentId: access.admin ? "admin" : "granted", purchasedAt: new Date().toISOString() })
-        .then(() => renderAssessment("pre"))
-        .catch(() => toast("Couldn't start — please try again.", "error"));
-      return;
-    }
-    openCheckout({
-      amount: price,
-      label: journey.title,
-      description: `ASTITVA — ${journey.title} (7-Day Journey)`,
-      email: currentUser.email,
-      name: currentUser.displayName,
-      onSuccess: async (paymentId, meta) => {
-        await saveJourneyField({ paid: true, paymentId, paymentTestMode: !!meta.test, purchasedAt: new Date().toISOString() });
-        toast(meta.test ? "Test payment recorded — let's begin." : "Payment received — let's begin.", "success");
-        renderAssessment("pre");
+  $("beginBtn").addEventListener("click", async () => {
+    const btn = $("beginBtn");
+    btn.disabled = true;
+    try {
+      if (free) await save("claim");
+      else {
+        const result = await buy("journey", journey.slug, { label: `${journey.title} — 7-Day Journey`, me: currentUser, onConfirming: () => { btn.textContent = "Confirming your payment…"; } });
+        if (result === "closed") { btn.disabled = false; return; }
+        if (result === "waiting") { btn.textContent = "Payment not confirmed yet"; toast(WAITING_MESSAGE, "error"); return; }
+        toast("Payment received — let's begin.", "success");
+        userData = currentUser = await refreshMe();
       }
-    });
+      videos = await loadJourneyVideos(journey.slug);
+      renderAssessment("pre");
+    } catch (e) {
+      toast(friendlyError(e), "error");
+      btn.disabled = false;
+    }
   });
 }
 
@@ -186,7 +182,7 @@ function renderAssessment(kind) {
           <div class="scale-ends"><span>${escapeHtml(q.labels[0])}</span><span>${escapeHtml(q.labels[1])}</span></div>
         </fieldset>`).join("")}
       <div class="sticky-cta">
-        <button type="submit" class="btn btn-primary btn-block btn-lg" id="assessSubmit">
+        <button type="submit" class="btn btn-block btn-lg" id="assessSubmit">
           <span class="btn-label">${kind === "pre" ? "Save & open Day 1" : "Complete this journey"}</span>
         </button>
       </div>
@@ -204,24 +200,19 @@ function renderAssessment(kind) {
       }
       answers.push(parseInt(checked.value, 10));
     }
-    const avg = answers.reduce((a, b) => a + b, 0) / answers.length;
     const btn = $("assessSubmit");
     btn.disabled = true;
     btn.querySelector(".btn-label").textContent = "Saving…";
 
-    if (kind === "pre") {
-      await saveJourneyField({
-        started: true, startedAt: serverTimestamp(),
-        preAssessment: { answers, avg, output: assessment.output, completedAt: new Date().toISOString() },
-        days: {}, completed: false
-      });
-      toast("Day 1 is open. One day at a time.", "success");
-    } else {
-      await saveJourneyField({
-        postAssessment: { answers, avg, completedAt: new Date().toISOString() },
-        completed: true, completedAt: serverTimestamp()
-      });
+    try {
+      await save(kind === "pre" ? "start" : "finish", { assessment: { answers, output: assessment.output } });
+    } catch (err) {
+      toast(friendlyError(err), "error");
+      btn.disabled = false;
+      btn.querySelector(".btn-label").textContent = "Try again";
+      return;
     }
+    if (kind === "pre") toast("Day 1 is open. One day at a time.", "success");
     render();
   });
 }
@@ -241,7 +232,7 @@ function renderCourse(state) {
         <span class="today-label">Today · Day ${cs.current}</span>
         <h2>${escapeHtml(cur.theme)}</h2>
         <p>${escapeHtml(cur.idea)}</p>
-        <button class="btn btn-white btn-block btn-lg" type="button" data-start="${cs.current}">Start Day ${cs.current} <i class="bi bi-play-fill"></i></button>
+        <button class="btn btn-block btn-lg" type="button" data-start="${cs.current}">Start Day ${cs.current} <i class="bi bi-play-fill"></i></button>
       </div>`;
   } else {
     today = `
@@ -323,7 +314,7 @@ function startModule(n) {
     action: d.action,
     notice: { type: "options", question: "How did today land?", options: NOTICE_OPTIONS },
     ...(d.evening ? {
-      video: d.video || "",
+      video: videos[n] || d.video || "",
       question: d.question,
       practiceNotice: true,
       tool: d.tool,
@@ -335,33 +326,21 @@ function startModule(n) {
     yesterday: prevActivity && prevActivity.challenge ? prevActivity.challenge.text : "",
     affirm: {
       status: () => affirmationStatus(userData),
-      onSaid: () => recordAffirmations(currentUser.uid, userData)
+      onSaid: () => recordAffirmations(userData)
     }
   }, {
     draftKey: `astitva_draft_${currentUser.uid}_${journey.slug}_${n}`,
     onExit: render,
     onComplete: async (payload) => {
-      const state = getState();
-      const days = { ...(state.days || {}) };
-      days[n] = { ...payload, completed: true, completedAt: new Date().toISOString() };
-      const streak = nextStreak(userData.streak);
-      const extra = { streak };
-      // Day 7 "Share your experience": keep it as a testimonial the admin can choose to publish.
-      const share = payload.activity && payload.activity.share;
-      if (share && (share.text || "").trim()) {
-        extra.testimonials = arrayUnion({
-          day: 7, journey: journey.slug, journeyTitle: journey.title, text: share.text.trim(),
-          shareOk: !!share.shareOk, name: currentUser.displayName || ""
-        });
-      }
-      await saveJourneyField({ days }, extra);
+      // On Day 7 the server also keeps "Share your experience" for the admin to review.
+      await save("day", { day: n, answers: payload, today: dayKey() });
       if (n === JOURNEY_MODULES) {
         toast("All seven days done. One last reflection.", "success");
         renderAssessment("post");
         return;
       }
       view(celebrationHtml({
-        streak: streak.current,
+        streak: liveStreak(userData.streak),
         title: `Day ${n} complete`,
         nextLine: `Day ${n + 1} — ${journey.days[n].theme} — opens tomorrow.`,
         primaryHref: "dashboard.html", primaryLabel: "Back to My Learning",
@@ -428,14 +407,14 @@ function renderCompletion(state) {
         <strong>${enrolled ? "Continue your 21-Day Alignment Journey" : "The 21-Day Alignment Journey is now unlocked"}</strong>
         <span>${enrolled ? "Pick up where you left off." : "All four life areas, brought together — one module a day for 21 days."}</span>
       </div>
-      <a href="challenge.html" class="btn btn-white">${enrolled ? "Continue" : "See the 21 days"}</a>
+      <a href="challenge.html" class="btn">${enrolled ? "Continue" : "See the 21 days"}</a>
     </div>
 
     ${rec && rec.slug ? `
       <div class="card center" style="padding:26px;margin-top:16px;">
         <h4 class="mini-label">Or another 7-day journey</h4>
         <p>${escapeHtml(rec.text)}</p>
-        <a href="journey.html#${rec.slug}" class="btn btn-outline">See that journey</a>
+        <a href="journey.html#${rec.slug}" class="btn">See that journey</a>
       </div>` : ""}
 
     <div class="center" style="margin-top:24px;"><a href="dashboard.html" class="btn btn-ghost">Back to My Learning</a></div>

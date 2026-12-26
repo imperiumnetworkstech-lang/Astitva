@@ -8,7 +8,7 @@
     document.addEventListener("DOMContentLoaded", function () {
       var b = document.createElement("div");
       b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;background:#C0485A;color:#fff;padding:14px 20px;font-family:sans-serif;font-size:14px;text-align:center;line-height:1.5;";
-      b.innerHTML = "This page was opened directly as a file, so sign-in can't load. Run <code>npx serve .</code> in this folder and open the http://localhost link it prints — see README.md.";
+      b.innerHTML = "This page was opened directly as a file, so sign-in can't load. Double-click <code>start-astitva.bat</code> in this folder instead.";
       document.body.prepend(b);
     });
   }
@@ -22,7 +22,7 @@
       msg.className = "loader-msg";
       loader.appendChild(msg);
     }
-    msg.innerHTML = text + '<br><button type="button" class="btn btn-primary btn-sm">Reload</button>';
+    msg.innerHTML = text + '<br><button type="button" class="btn btn-sm">Reload</button>';
     msg.querySelector("button").onclick = function () { location.reload(); };
   }
 

@@ -1,6 +1,6 @@
 // ===================== Shared site chrome: nav auth state, mobile menu, toast, polish =====================
-import { watchAuth, logOut } from "./auth.js";
-import { db, doc, getDoc, updateDoc, serverTimestamp, isAdminEmail } from "./firebase-config.js";
+import { watchAuth, refreshMe, logOut } from "./auth.js";
+import { call } from "./api.js";
 
 // Mobile nav toggle
 const navToggle = document.getElementById("navToggle");
@@ -45,10 +45,10 @@ const slot = document.getElementById("navAuthSlot");
 
 // The same menu on every page, depending on whether you're signed in. A hint in
 // localStorage lets the signed-in menu show immediately on the next page load,
-// instead of flashing the public one while Firebase checks the session.
+// instead of flashing the public one while the server checks the session.
 const PAGE = location.pathname.split("/").pop() || "index.html";
-const PUBLIC_LINKS = [["index.html", "Home"], ["journeys.html", "Journeys"], ["life-assessment.html", "Life Assessment"], ["expert.html", "Talk to Murti"]];
-const MEMBER_LINKS = [["dashboard.html", "My Learning"], ["journeys.html", "Journeys"], ["challenge.html", "21 Days"], ["expert.html", "Talk to Murti"]];
+const PUBLIC_LINKS = [["index.html", "Home"], ["journeys.html", "Journeys"], ["courses.html", "Courses"], ["life-assessment.html", "Life Assessment"], ["expert.html", "Talk to Murti"]];
+const MEMBER_LINKS = [["dashboard.html", "My Learning"], ["journeys.html", "Journeys"], ["courses.html", "Courses"], ["challenge.html", "21 Days"], ["expert.html", "Talk to Murti"]];
 const ACTIVE_ALIAS = { "journey.html": "journeys.html" };
 function renderNavLinks(signedIn) {
   if (!navLinks) return;
@@ -92,19 +92,20 @@ function renderMobileAuthLinks(items) {
 }
 
 async function handleLogout() {
-  await logOut();
+  try { await logOut(); } catch (e) { toast("Couldn't log you out. Check your connection and try again.", "error"); return; }
+  rememberSignedIn(false);
   toast("You've been logged out.");
   setTimeout(() => location.href = "index.html", 600);
 }
 
-async function renderNavAuth(user) {
+function renderNavAuth(user) {
   if (!slot) return;
   rememberSignedIn(!!user);
   renderNavLinks(!!user);
   if (!user) {
     slot.innerHTML = `
       <a href="login.html" class="btn btn-ghost btn-sm">Log in</a>
-      <a href="login.html#signup" class="btn btn-primary btn-sm">Get Started</a>
+      <a href="login.html#signup" class="btn btn-sm">Get Started</a>
     `;
     renderMobileAuthLinks([
       { href: "login.html", label: "Log in" },
@@ -113,27 +114,19 @@ async function renderNavAuth(user) {
     renderTabBar(null);
     return;
   }
-  const admin = isAdminEmail(user.email);
+  const admin = user.access.admin;
   // Homepage: members get a straight route back into their courses.
   const heroCta = document.querySelector(".hero-cta");
   if (heroCta) {
     heroCta.innerHTML = `
-      <a href="dashboard.html" class="btn btn-primary">Continue learning <i class="bi bi-arrow-right"></i></a>
-      <a href="journeys.html" class="btn btn-outline">Explore journeys</a>`;
+      <a href="dashboard.html" class="btn">Continue learning <i class="bi bi-arrow-right"></i></a>
+      <a href="journeys.html" class="btn">Explore journeys</a>`;
   }
-  let name = (user.displayName || user.email || "").split(" ")[0];
-  let photoURL = null;
-  try {
-    const snap = await getDoc(doc(db, "users", user.uid));
-    if (snap.exists()) {
-      const d = snap.data();
-      if (d.displayName) name = d.displayName.split(" ")[0];
-      photoURL = d.photoURL || null;
-    }
-  } catch (e) { /* fine — falls back to auth-only name */ }
+  const name = (user.displayName || user.email).split(" ")[0];
+  const photoURL = user.photoURL;
 
   slot.innerHTML = `
-    <a href="dashboard.html" class="btn btn-outline btn-sm">My Learning</a>
+    <a href="dashboard.html" class="btn btn-sm">My Learning</a>
     ${admin ? '<a href="admin.html" class="btn btn-ghost btn-sm">Admin</a>' : ""}
     <a href="profile.html" class="user-chip" style="text-decoration:none;">
       ${avatarHtml(name, photoURL, "avatar-nav")}
@@ -176,13 +169,12 @@ function renderTabBar(user) {
   document.body.classList.add("has-tabbar");
 }
 if (slot) {
-  watchAuth((user) => { renderNavAuth(user); });
+  watchAuth(renderNavAuth, () => renderNavAuth(null));
 }
 
 // ---------------- Life Assessment taken while logged out ----------------
 // life-assessment-runner.js stashes the result here; save it to the account on
-// the first page load after sign-up / log-in. If the user doc doesn't exist yet,
-// the update fails and we simply try again on the next page.
+// the first page load after sign-up / log-in. If that fails, the next page tries again.
 export const PENDING_ASSESSMENT_KEY = "astitva_pending_assessment";
 watchAuth(async (user) => {
   if (!user) return;
@@ -190,16 +182,12 @@ watchAuth(async (user) => {
   try { pending = JSON.parse(localStorage.getItem(PENDING_ASSESSMENT_KEY) || "null"); } catch (e) { return; }
   if (!pending || !pending.scores) return;
   try {
-    await updateDoc(doc(db, "users", user.uid), {
-      lifeAssessment: { scores: pending.scores, overall: pending.overall, completedAt: serverTimestamp() }
-    });
+    await call("assessment.save", { scores: pending.scores });
     localStorage.removeItem(PENDING_ASSESSMENT_KEY);
-  } catch (e) { /* user doc not created yet — retry next page load */ }
-});
+  } catch (e) { /* retry next page load */ }
+}, () => {});
 // Profile page calls this after saving so the nav avatar updates without a reload.
-window.refreshNavAuth = () => {
-  import("./firebase-config.js").then(({ auth }) => renderNavAuth(auth.currentUser));
-};
+window.refreshNavAuth = () => refreshMe().then(renderNavAuth);
 
 // Footer year
 document.querySelectorAll("[data-year]").forEach(el => el.textContent = new Date().getFullYear());
@@ -242,7 +230,7 @@ try {
   if (!localStorage.getItem("astitva_cookie_ok")) {
     const bar = document.createElement("div");
     bar.className = "cookie-bar";
-    bar.innerHTML = '<span><strong>ASTITVA</strong> uses only the cookies needed to keep you signed in. <a href="privacy.html">Read more</a></span><button type="button">I agree</button>';
+    bar.innerHTML = '<span><strong>ASTITVA</strong> uses only the cookies needed to keep you signed in. <a href="privacy.html">Read more</a></span><button type="button" class="btn btn-sm">I agree</button>';
     bar.querySelector("button").addEventListener("click", () => {
       localStorage.setItem("astitva_cookie_ok", "1");
       bar.remove();

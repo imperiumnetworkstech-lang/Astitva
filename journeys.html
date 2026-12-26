@@ -11,13 +11,8 @@
 <meta property="og:image" content="asset/og-image.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js">
-<link rel="modulepreload" href="js/firebase-config.js">
+<link rel="modulepreload" href="js/api.js">
 <link rel="modulepreload" href="js/main.js">
 <script src="js/boot.js"></script>
 <link rel="stylesheet" href="css/styles.css">
@@ -36,6 +31,7 @@
     <ul class="nav-links" id="navLinks">
       <li><a href="index.html">Home</a></li>
       <li><a href="journeys.html" class="active">Journeys</a></li>
+      <li><a href="courses.html">Courses</a></li>
       <li><a href="life-assessment.html">Life Assessment</a></li>
       <li><a href="expert.html">Talk to an Expert</a></li>
     </ul>
@@ -46,10 +42,9 @@
   </div>
 </nav>
 
-<header class="section-tight" style="background:var(--cream-dark);">
+<header class="page-head">
   <div class="container center" style="max-width:680px;">
-    <span class="eyebrow">Four Life Areas · Four Journeys</span>
-    <h1>Every meaningful life is built <span class="accent-serif">one area at a time.</span></h1>
+    <h1>Every meaningful life is built one area at a time.</h1>
     <p class="lede center">Start with the part of your life that's asking for your attention today. Each journey is 7 days — one idea, one reflection, one practice, one small action, every day.</p>
   </div>
 </header>
@@ -60,19 +55,18 @@
   </div>
 </main>
 
-<section class="section-tight" style="background:var(--cream-dark);">
+<section class="section tint">
   <div class="container">
     <div class="center" style="margin-bottom:36px;">
-      <span class="eyebrow">How It Works</span>
       <h2>How every journey works</h2>
       <p class="lede center">Every ASTITVA journey follows the same simple process.</p>
     </div>
-    <div class="grid grid-4">
-      <div class="card" style="text-align:center;"><div class="icon" style="margin:0 auto 12px;"><i class="bi bi-lightbulb-fill"></i></div><h3 style="font-size:1.05rem;">Understand</h3><p style="font-size:.9rem;">One clear idea for the day — never more theory than you need.</p></div>
-      <div class="card" style="text-align:center;"><div class="icon" style="margin:0 auto 12px;"><i class="bi bi-question-circle-fill"></i></div><h3 style="font-size:1.05rem;">Reflect</h3><p style="font-size:.9rem;">Two thoughtful questions. Answer or skip — your choice.</p></div>
-      <div class="card" style="text-align:center;"><div class="icon" style="margin:0 auto 12px;"><i class="bi bi-lightning-charge-fill"></i></div><h3 style="font-size:1.05rem;">Practise &amp; Act</h3><p style="font-size:.9rem;">One simple practice, one small action you can take today.</p></div>
-      <div class="card" style="text-align:center;"><div class="icon" style="margin:0 auto 12px;"><i class="bi bi-eye-fill"></i></div><h3 style="font-size:1.05rem;">Notice</h3><p style="font-size:.9rem;">A gentle check-in. Progress, not perfection.</p></div>
-    </div>
+    <ol class="blooms four">
+      <li><svg viewBox="-110 -120 220 132" aria-hidden="true"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(1.00)"/></svg><div><h3>Understand</h3><p>One clear idea for the day, never more theory than you need.</p></div></li>
+      <li><svg viewBox="-110 -120 220 132" aria-hidden="true"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-7.4) scale(0.98)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(7.4) scale(0.98)"/></svg><div><h3>Reflect</h3><p>Thoughtful questions. Answer or skip, your choice.</p></div></li>
+      <li><svg viewBox="-110 -120 220 132" aria-hidden="true"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-29.4) scale(0.90)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(29.4) scale(0.90)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-9.8) scale(0.97)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(9.8) scale(0.97)"/></svg><div><h3>Practise and act</h3><p>One simple practice, one small action you can take today.</p></div></li>
+      <li><svg viewBox="-110 -120 220 132" aria-hidden="true"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-60.0) scale(0.80)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(60.0) scale(0.80)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-36.0) scale(0.88)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(36.0) scale(0.88)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-12.0) scale(0.96)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(12.0) scale(0.96)"/></svg><div><h3>Notice</h3><p>A gentle check-in. Progress, not perfection.</p></div></li>
+    </ol>
   </div>
 </section>
 
@@ -80,7 +74,7 @@
   <div class="container center" style="max-width:560px;">
     <h2>Not sure where to begin?</h2>
     <p class="lede center">The ASTITVA Life Assessment gives you an honest starting point across all five pillars of a conscious life — and tells you exactly where to start.</p>
-    <a href="life-assessment.html" class="btn btn-primary">Take the Life Assessment</a>
+    <a href="life-assessment.html" class="btn">Take the Life Assessment</a>
   </div>
 </section>
 
@@ -95,6 +89,7 @@
         <h4>Explore</h4>
         <a href="index.html">Home</a>
         <a href="journeys.html">Journeys</a>
+        <a href="courses.html">Courses</a>
         <a href="life-assessment.html">Life Assessment</a>
         <a href="expert.html">Talk to an Expert</a>
       </div>
@@ -135,23 +130,15 @@
   grid.innerHTML = LIFE_AREAS.map(area => {
     const journeys = getJourneysByArea(area.slug);
     return `
-      <div class="card" style="border-top:4px solid ${area.color};">
-        <i class="bi ${area.icon}" style="font-size:2rem;color:${area.color};"></i>
-        <h3 style="margin-top:10px;">${escapeHtml(area.title)}</h3>
-        <p>${escapeHtml(area.tagline)}</p>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;">
-          ${area.chips.map(c => `<span class="badge badge-lock">${escapeHtml(c)}</span>`).join("")}
+      <article class="journey-tile">
+        <img src="asset/area-${area.slug}.webp" alt="" width="640" height="860" loading="lazy">
+        <div>
+          <h2>${escapeHtml(area.title)}</h2>
+          <p>${escapeHtml(area.tagline)}</p>
+          <ul>${area.chips.map(c => `<li>${escapeHtml(c)}</li>`).join("")}</ul>
+          ${journeys.map(j => `<a href="journey.html#${j.slug}" class="btn">${escapeHtml(j.title)}</a>`).join("")}
         </div>
-        <div class="divider" style="margin-bottom:14px;"></div>
-        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-faint);font-weight:700;margin-bottom:10px;">The 7-day journey</div>
-        <div style="display:flex;flex-direction:column;">
-          ${journeys.map(j => `
-            <a href="journey.html#${j.slug}" style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);color:var(--ink);font-weight:600;font-size:.92rem;">
-              <span>${escapeHtml(j.title)}</span>
-              <span style="color:var(--terracotta);"><i class="bi bi-arrow-right"></i></span>
-            </a>`).join("")}
-        </div>
-      </div>`;
+      </article>`;
   }).join("");
 </script>
 </body>

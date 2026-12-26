@@ -1,14 +1,13 @@
 // ===================== Profile: identity, streak, details, data rights =====================
 // Photos are resized/compressed client-side to a small JPEG data URL and stored
-// directly on the Firestore user doc (no Firebase Storage / Blaze plan needed).
+// with the rest of their details in the database (no paid file storage needed).
 // Google sign-ins start with their Google photo, which a member can replace here.
-import { db, doc, getDoc, updateDoc, updateProfile, auth, PRICING } from "./firebase-config.js";
+import { call } from "./api.js";
 import {
-  watchAuth, ensureUserDoc, ensureConsent, resetPassword, friendlyAuthError, logOut,
-  exportMyData, deleteMyAccount
+  watchAuth, ensureConsent, forgotPassword, friendlyError, logOut, prepareGoogle, exportMyData, deleteMyAccount
 } from "./auth.js";
 import { toast } from "./main.js";
-import { liveStreak, activeDays, dayKey, toDate, loadGrant, accessFor, completedJourneySlugs } from "./course-logic.js";
+import { liveStreak, activeDays, dayKey, toDate, completedJourneySlugs } from "./course-logic.js";
 
 const $ = (id) => document.getElementById(id);
 const MAX_UPLOAD_BYTES = 12 * 1024 * 1024; // 12MB raw file cap before we ever touch it
@@ -29,23 +28,23 @@ function setAvatar(el, name, photoURL) {
     ? `<img class="avatar-img" src="${escapeHtml(photoURL)}" alt="" referrerpolicy="no-referrer">`
     : escapeHtml((name || "?").charAt(0).toUpperCase());
 }
-const isGoogle = () => (currentUser.providerData || []).some(p => p.providerId === "google.com");
+const isGoogle = () => currentUser.provider === "google"; // no password of their own
 
 watchAuth(async (user) => {
   if (!user) { location.href = "login.html"; return; }
   currentUser = user;
-  // Profile and free-access grant in parallel — each round trip is ~0.4s.
-  const [snap, grant] = await Promise.all([ensureUserDoc(user), loadGrant(user)]);
-  await ensureConsent(user, snap.data());
-  access = accessFor(user, grant);
-  userData = snap.data() || {};
+  userData = user;
+  access = user.access;
+  await ensureConsent(user);
   render();
   $("pageLoader").style.display = "none";
+  // Deleting a Google account asks Google who they are first; have its window ready.
+  if (isGoogle()) prepareGoogle().catch(() => {});
   if (location.hash) document.querySelector(location.hash)?.scrollIntoView({ behavior: "smooth" });
 });
 
 function render() {
-  const name = userData.displayName || currentUser.displayName || currentUser.email.split("@")[0];
+  const name = userData.displayName;
   setAvatar($("avatarPreview"), name, userData.photoURL);
   $("profileNameDisplay").textContent = name;
   $("infoEmail").textContent = currentUser.email;
@@ -58,7 +57,7 @@ function render() {
   const joined = toDate(userData.createdAt);
   $("infoJoined").textContent = joined ? joined.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—";
   $("infoProvider").innerHTML = isGoogle() ? '<i class="bi bi-google"></i> Google' : "Email & password";
-  $("resetPwBtn").style.display = isGoogle() ? "none" : "block";
+  $("resetPwBtn").style.display = isGoogle() ? "none" : "flex";
   $("delPwWrap").style.display = isGoogle() ? "none" : "block";
 
   const consentAt = userData.consent && toDate(userData.consent.at);
@@ -163,20 +162,11 @@ $("profileForm").addEventListener("submit", async (e) => {
   btn.disabled = true;
   btn.querySelector(".btn-label").textContent = "Saving…";
 
-  const payload = {
-    displayName: name,
-    phone: $("pfPhone").value.trim(),
-    city: $("pfCity").value.trim(),
-    about: $("pfAbout").value.trim()
-  };
-  if (pendingPhoto) payload.photoURL = pendingPhoto;
+  const details = { phone: $("pfPhone").value.trim(), city: $("pfCity").value.trim(), about: $("pfAbout").value.trim() };
 
   try {
-    await updateDoc(doc(db, "users", currentUser.uid), payload);
-    if (auth.currentUser.displayName !== name) {
-      await updateProfile(auth.currentUser, { displayName: name }).catch(() => {});
-    }
-    userData = { ...userData, ...payload };
+    await call("profile.save", { name, ...details, photo: pendingPhoto });
+    Object.assign(userData, details, { displayName: name, photoURL: pendingPhoto || userData.photoURL });
     pendingPhoto = null;
     render();
     toast("Profile saved.", "success");
@@ -192,14 +182,14 @@ $("profileForm").addEventListener("submit", async (e) => {
 // ---------------- Account ----------------
 $("resetPwBtn").addEventListener("click", async () => {
   try {
-    await resetPassword(currentUser.email);
-    toast("Password reset email sent — check your inbox.", "success");
+    const { emailed } = await forgotPassword(currentUser.email);
+    toast(emailed ? "Password reset email sent — check your inbox." : "Email isn't set up yet. The link is in the window where the site is running.", emailed ? "success" : "");
   } catch (err) {
-    toast(friendlyAuthError(err), "error");
+    toast(friendlyError(err), "error");
   }
 });
 $("logoutBtn").addEventListener("click", async () => {
-  await logOut();
+  try { await logOut(); } catch (e) { toast(friendlyError(e), "error"); return; }
   location.href = "index.html";
 });
 
@@ -208,7 +198,7 @@ $("exportBtn").addEventListener("click", async () => {
   const btn = $("exportBtn");
   btn.disabled = true;
   try {
-    await exportMyData(currentUser);
+    await exportMyData();
     toast("Your data file is downloading.", "success");
   } catch (e) {
     toast("Couldn't prepare your data — please try again.", "error");
@@ -220,7 +210,7 @@ $("nomineeForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const nominee = { name: $("nmName").value.trim(), email: $("nmEmail").value.trim() };
   try {
-    await updateDoc(doc(db, "users", currentUser.uid), { nominee: nominee.name || nominee.email ? nominee : null });
+    await call("profile.nominee", nominee);
     toast("Nominee saved.", "success");
   } catch (err) {
     toast("Couldn't save — please try again.", "error");
@@ -239,7 +229,7 @@ $("deleteBtn").addEventListener("click", async () => {
     toast("Your account and data have been deleted.", "success");
     setTimeout(() => { location.href = "index.html"; }, 1200);
   } catch (err) {
-    toast(friendlyAuthError(err), "error");
+    toast(friendlyError(err), "error");
     btn.disabled = false;
     btn.textContent = "Delete my account";
   }

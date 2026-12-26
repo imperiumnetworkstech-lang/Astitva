@@ -23,6 +23,7 @@
 // }
 import { renderBlock } from "./activity.js";
 import { AFFIRMATIONS, openAffirmations } from "./affirmations.js";
+import { parseVideo } from "./videos.js";
 
 function esc(str) {
   const d = document.createElement("div");
@@ -40,15 +41,14 @@ export function toolFor(practice, override) {
   return { kind: "timer", minutes: mins ? Math.min(30, parseInt(mins, 10)) : 5 };
 }
 
-// A day's video: YouTube / Vimeo link or a direct video file. Empty = "coming soon".
+// For use inside a double-quoted attribute (esc() leaves quotes alone).
+const escAttr = (str) => esc(str).replace(/"/g, "&quot;");
+
+// A day's video: Google Drive / YouTube / Vimeo link or a direct video file. Empty = "coming soon".
 export function videoHtml(src, label) {
-  const url = (src || "").trim();
-  const frame = (embed) => `<div class="video-box"><iframe src="${esc(embed)}" title="${esc(label || "Today's video")}" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
-  const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/);
-  if (yt) return frame(`https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0`);
-  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-  if (vm) return frame(`https://player.vimeo.com/video/${vm[1]}?dnt=1`);
-  if (/\.(mp4|webm|m4v)(\?|$)/i.test(url)) return `<div class="video-box"><video controls playsinline preload="metadata" src="${esc(url)}"></video></div>`;
+  const v = parseVideo(src);
+  if (v && v.kind === "file") return `<div class="video-box"><video controls playsinline preload="metadata" src="${escAttr(v.src)}"></video></div>`;
+  if (v) return `<div class="video-box"><iframe src="${escAttr(v.src)}" title="${escAttr(label || "Today's video")}" loading="lazy" allow="autoplay; accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
   return `
     <div class="video-box placeholder" role="img" aria-label="Video coming soon">
       <div class="video-ph">
@@ -102,7 +102,7 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
       <div class="player-body" aria-live="polite"></div>
       <div class="player-nav">
         <button class="btn btn-ghost player-back" type="button"><i class="bi bi-arrow-left"></i> Back</button>
-        <button class="btn btn-primary player-next" type="button"><span class="btn-label">Next</span> <i class="bi bi-arrow-right"></i></button>
+        <button class="btn player-next" type="button"><span class="btn-label">Next</span> <i class="bi bi-arrow-right"></i></button>
       </div>
     </div>`;
 
@@ -215,7 +215,7 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
           <span class="affirm-big gold">${esc(AFFIRMATIONS.opening)}</span>
           <span class="affirm-sub">${esc(AFFIRMATIONS.openingSub)}</span>
           ${saidToday ? `<span class="affirm-sub"><i class="bi bi-check-circle-fill"></i> Said today · ${days} day${days === 1 ? "" : "s"} practised</span>` : ""}
-          <button type="button" class="btn btn-gold btn-block btn-lg" id="affirmStepOpen">${saidToday ? "Say them again" : "Say today's affirmations"}</button>
+          <button type="button" class="btn btn-block btn-lg" id="affirmStepOpen">${saidToday ? "Say them again" : "Say today's affirmations"}</button>
         </div>
         <p class="form-hint center">${saidToday ? "Already done today — say them again if you'd like, or carry on." : "About a minute. If now isn't the moment, tap Next — you can say them later from My Learning."}</p>`;
       body.querySelector("#affirmStepOpen").addEventListener("click", () => openAffirmations({
@@ -328,7 +328,7 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
       <div class="breath">
         <div class="breath-circle"><span class="breath-word">Ready</span><span class="breath-count"></span></div>
         <p class="form-hint breath-sub">Box breathing · 4 rounds · in 4, hold 4, out 4, hold 4</p>
-        <button class="btn btn-outline btn-sm tool-btn" type="button">Start</button>
+        <button class="btn btn-sm tool-btn" type="button">Start</button>
       </div>`;
     const circle = el.querySelector(".breath-circle"), word = el.querySelector(".breath-word"), count = el.querySelector(".breath-count");
     const sub = el.querySelector(".breath-sub"), btn = el.querySelector(".tool-btn");
@@ -371,7 +371,7 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
         <div class="timer-ring" style="--p:0"><span class="timer-time">${fmt(left)}</span></div>
         <div class="timer-presets">${[3, 5, 10, 15].map(n => `<button type="button" class="chip ${n === minutes ? "on" : ""}" data-min="${n}">${n} min</button>`).join("")}</div>
         <div style="display:flex;gap:10px;justify-content:center;">
-          <button class="btn btn-outline btn-sm tool-btn" type="button">Start</button>
+          <button class="btn btn-sm tool-btn" type="button">Start</button>
           <button class="btn btn-ghost btn-sm tool-reset" type="button">Reset</button>
         </div>
         <p class="form-hint" style="text-align:center;">Your screen stays awake while the timer runs.</p>
@@ -551,7 +551,7 @@ export function celebrationHtml({ streak, title, nextLine, primaryHref, primaryL
       <h1>${esc(title)}</h1>
       <p class="lede center">${streak > 1 ? `${streak}-day streak. ` : "Your streak has begun. "}${esc(nextLine)}</p>
       <div class="celebrate-actions">
-        <a href="${primaryHref}" class="btn btn-primary">${esc(primaryLabel)}</a>
+        <a href="${primaryHref}" class="btn">${esc(primaryLabel)}</a>
         ${secondaryHref ? `<a href="${secondaryHref}" class="btn btn-ghost">${esc(secondaryLabel)}</a>` : ""}
       </div>
     </div>`;

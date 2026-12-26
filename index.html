@@ -11,13 +11,8 @@
 <meta property="og:image" content="asset/og-image.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js">
-<link rel="modulepreload" href="js/firebase-config.js">
+<link rel="modulepreload" href="js/api.js">
 <link rel="modulepreload" href="js/main.js">
 <script src="js/boot.js"></script>
 <link rel="stylesheet" href="css/styles.css">
@@ -36,6 +31,7 @@
     <ul class="nav-links" id="navLinks">
       <li><a href="index.html" class="active">Home</a></li>
       <li><a href="journeys.html">Journeys</a></li>
+      <li><a href="courses.html">Courses</a></li>
       <li><a href="life-assessment.html">Life Assessment</a></li>
       <li><a href="index.html#faq">FAQ</a></li>
       <li><a href="index.html#contact">Contact</a></li>
@@ -50,152 +46,123 @@
 
 <!-- ================= HERO ================= -->
 <header class="hero">
-  <span class="tri" style="top:90px;left:46%;--r:10deg;"></span>
-  <span class="tri sm" style="top:210px;left:3%;--r:-20deg;"></span>
-  <span class="tri lg ghost" style="bottom:30px;left:38%;"></span>
-  <div class="container hero-grid">
-    <div>
-      <span class="hero-badge"><i class="bi bi-patch-check-fill icon-inline"></i>London Pilot · Founding Cohort now open</span>
-      <h1 class="display">You have one life.<br><span class="grad">Live it well.</span></h1>
-      <p class="lede">ASTITVA is life education — helping you understand how you think, feel, connect, choose, and live. Not therapy. Not meditation. Not another app you'll abandon.</p>
+  <svg class="hero-hills" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120C160 60 300 96 460 84S760 20 930 60s320 60 510 6V200H0Z" fill="#E9C98B"/><path d="M0 160c200-50 380-20 560-34s330-50 520-20 240 30 360 8v86H0Z" fill="#A9B49A"/><path d="M0 184c260-34 520-6 760-18s460-26 680 0v34H0Z" fill="#4F8580"/></svg>
+  <div class="hero-water" aria-hidden="true"></div>
+  <div class="container hero-in">
+    <div class="hero-copy">
+      <h1>You have one life.<br>Live it well.</h1>
+      <p class="lede">ASTITVA is life education. It helps you understand how you think, feel, connect, choose and live. Not therapy. Not meditation. Not another app you'll abandon.</p>
       <div class="hero-cta">
-        <a href="journeys.html" class="btn btn-primary">Explore the Journeys</a>
-        <a href="life-assessment.html" class="btn btn-outline">Take the Life Assessment</a>
-      </div>
-      <div class="hero-trust">
-        <div class="badge-ico"><i class="bi bi-book-half"></i></div>
-        <div><strong>Founded by Murti Kerkar, author of <em>Truth</em></strong><span>Life education built from lived experience — available on Amazon UK.</span></div>
+        <a href="journeys.html" class="btn">Explore the Journeys</a>
+        <a href="life-assessment.html" class="btn">Take the Life Assessment</a>
       </div>
     </div>
-    <div class="hero-art">
-      <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
-      <div class="hero-orb"><img src="asset/logo-mark.webp" alt="ASTITVA emblem" width="192" height="191" fetchpriority="high"></div>
-      <div class="hero-chip" style="top:6%;right:2%;"><i class="bi bi-lightbulb-fill"></i>One idea</div>
-      <div class="hero-chip" style="top:46%;left:-4%;"><i class="bi bi-chat-square-heart-fill"></i>One reflection</div>
-      <div class="hero-chip" style="bottom:6%;right:6%;"><i class="bi bi-lightning-charge-fill"></i>One small action</div>
+    <div class="hero-emblem">
+      <img src="asset/emblem.webp" alt="The ASTITVA emblem: a figure in meditation inside the world, held by a golden A and a teal lotus" width="770" height="760" fetchpriority="high">
+      <img class="mirror" src="asset/emblem.webp" alt="" width="770" height="760">
     </div>
+  </div>
+  <div class="container hero-foot">
+    <p><strong>Founded by Murti Kerkar, author of <em>Truth</em></strong>Life education built from lived experience. Available on Amazon UK.</p>
+    <p><strong>London Pilot</strong>The Founding Cohort is now open.</p>
   </div>
 </header>
 
-<!-- ================= THE REALITY (about split) ================= -->
-<section class="section" id="reality" style="position:relative;">
-  <span class="tri" style="bottom:40px;right:12%;--r:-8deg;"></span>
-  <div class="container">
-    <div class="split">
-      <div>
-        <span class="dash-eyebrow">The Reality</span>
-        <h2 class="display">We learn so much about life.<br><span class="grad">Who teaches us how to live it?</span></h2>
-        <a href="journeys.html" class="pill-link" style="margin-top:18px;">View Journeys</a>
-      </div>
-      <div>
-        <h3 style="font-size:1.25rem;">We learn how to read, work, earn and solve problems — but most of us are left to figure out the things that matter most.</h3>
-        <p style="line-height:1.85;">Nobody really gave us a handbook for these things. So we figure them out as we go — sometimes we get it right, sometimes we repeat the same patterns for years without realising it. And that's not your fault. Most of us simply weren't shown how.</p>
-        <p style="line-height:1.85;font-weight:600;color:var(--ink);">Maybe you've wondered…</p>
-        <ul style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;">
-          <li style="display:flex;gap:10px;"><i class="bi bi-check-circle-fill" style="color:var(--terracotta);"></i><span>Why do I keep thinking about the same things over and over?</span></li>
-          <li style="display:flex;gap:10px;"><i class="bi bi-check-circle-fill" style="color:var(--terracotta);"></i><span>Why is saying "no" sometimes so difficult?</span></li>
-          <li style="display:flex;gap:10px;"><i class="bi bi-check-circle-fill" style="color:var(--terracotta);"></i><span>Why do some relationships leave me feeling drained?</span></li>
-          <li style="display:flex;gap:10px;"><i class="bi bi-check-circle-fill" style="color:var(--terracotta);"></i><span>What do I actually want from my life?</span></li>
-        </ul>
-        <p style="font-weight:700;color:var(--ink);">These are life skills. And this is where ASTITVA begins.</p>
-      </div>
+<!-- ================= THE REALITY ================= -->
+<section class="section" id="reality">
+  <div class="container duo">
+    <figure class="petal-photo"><img src="asset/reality.webp" alt="A woman sitting on a window ledge, deep in thought" width="1100" height="900" loading="lazy"></figure>
+    <div>
+      <h2 class="display">We learn so much about life. Who teaches us how to live it?</h2>
+      <p>We learn how to read, work, earn and solve problems, but most of us are left to figure out the things that matter most. Sometimes we get it right. Sometimes we repeat the same patterns for years without realising it. That's not your fault. Most of us simply weren't shown how.</p>
+      <ul class="wonder">
+        <li>Why do I keep thinking about the same things over and over?</li>
+        <li>Why is saying "no" sometimes so difficult?</li>
+        <li>Why do some relationships leave me feeling drained?</li>
+        <li>What do I actually want from my life?</li>
+      </ul>
+      <p class="strong">These are life skills. And this is where ASTITVA begins.</p>
+      <a href="journeys.html" class="btn">View Journeys</a>
     </div>
   </div>
 </section>
 
-<!-- ================= FOUR LIFE AREAS (dark band) ================= -->
-<section class="section band-dark on-dark" id="areas">
-  <span class="tri" style="top:40px;left:-10px;--r:-30deg;"></span>
-  <span class="tri sm" style="top:16%;right:4%;"></span>
+<!-- ================= FOUR LIFE AREAS ================= -->
+<section class="section deep" id="areas">
   <div class="container">
-    <div class="split">
-      <div>
-        <span class="dash-eyebrow">Four life areas</span>
-        <h2 class="display" style="color:#fff;">Every meaningful life is built one area at a time.</h2>
-        <p style="line-height:1.85;margin:18px 0 24px;">Start with the part of your life that's asking for your attention today. Four guided 7-day journeys — one each for <strong style="color:#fff;">Self, Relationships, Purpose</strong> and <strong style="color:#fff;">The Life You Live</strong>.</p>
-        <a href="journeys.html" class="pill-link">View More</a>
-      </div>
-      <div class="grid grid-2" style="gap:18px;">
-        <a href="journeys.html" class="glass-card"><i class="bi bi-person-circle g-ico" style="color:#E2B656;"></i><h3>Self</h3><p>Understand your thoughts, emotions, confidence and identity.</p></a>
-        <a href="journeys.html" class="glass-card"><i class="bi bi-heart-fill g-ico" style="color:#F0A3AE;"></i><h3>Relationships</h3><p>Communication, boundaries, trust and connection.</p></a>
-        <a href="journeys.html" class="glass-card"><i class="bi bi-compass-fill g-ico" style="color:#E9C77A;"></i><h3>Purpose</h3><p>Direction, decisions, work, meaning and contribution.</p></a>
-        <a href="journeys.html" class="glass-card"><i class="bi bi-sun-fill g-ico" style="color:#8FD1B5;"></i><h3>The Life You Live</h3><p>Habits, stress, presence, gratitude and everyday living.</p></a>
-      </div>
+    <div class="deep-head">
+      <h2 class="display">Every meaningful life is built one area at a time.</h2>
+      <p>Start with the part of your life that's asking for your attention today. Each one has its own guided 7-day journey.</p>
+    </div>
+    <div class="area-row">
+      <a href="journey.html#know-yourself" class="area-card"><img src="asset/area-self.webp" alt="" width="640" height="860" loading="lazy"><span><strong>Self</strong>Understand your thoughts, emotions, confidence and identity.</span></a>
+      <a href="journey.html#build-better-relationships" class="area-card"><img src="asset/area-relationships.webp" alt="" width="640" height="860" loading="lazy"><span><strong>Relationships</strong>Communication, boundaries, trust and connection.</span></a>
+      <a href="journey.html#find-your-purpose" class="area-card"><img src="asset/area-purpose.webp" alt="" width="640" height="860" loading="lazy"><span><strong>Purpose</strong>Direction, decisions, work, meaning and contribution.</span></a>
+      <a href="journey.html#live-better-daily" class="area-card"><img src="asset/area-life.webp" alt="" width="640" height="860" loading="lazy"><span><strong>The Life You Live</strong>Habits, stress, presence, gratitude and everyday living.</span></a>
     </div>
   </div>
 </section>
 
-<!-- ================= WAYS IN (alternating rows) ================= -->
-<section class="section" id="ways" style="position:relative;overflow:hidden;">
-  <span class="tri" style="top:30px;left:6%;--r:14deg;"></span>
+<!-- ================= WAYS IN ================= -->
+<section class="section" id="ways">
   <div class="container">
-    <div class="center" style="margin-bottom:60px;">
-      <span class="dash-eyebrow">Ways in</span>
-      <h2 class="display">Begin where it feels <span class="grad">right for you.</span></h2>
-    </div>
-
-    <div class="feature-row">
-      <div class="feature-visual"><span class="dot" style="top:18%;left:14%;"></span><i class="bi bi-search fv-ico"></i></div>
+    <h2 class="display center" style="text-align:center;">Begin where it feels right for you.</h2>
+    <div class="way">
+      <div class="way-art"><svg viewBox="-280 -205 560 385" role="img" aria-label="A five-petal flower, one petal for each pillar: Identity, The Mind, Relationships, Purpose and Living"><path class="ghost" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(1.35)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(1.24)"/><text x="0" y="-171" text-anchor="middle">Identity</text><path class="ghost" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(72.0) scale(1.35)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(72.0) scale(0.84)"/><text x="154" y="-49" text-anchor="start">The Mind</text><path class="ghost" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(144.0) scale(1.35)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(144.0) scale(1.08)"/><text x="95" y="147" text-anchor="start">Relationships</text><path class="ghost" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(216.0) scale(1.35)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(216.0) scale(0.74)"/><text x="-95" y="147" text-anchor="end">Purpose</text><path class="ghost" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(288.0) scale(1.35)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(288.0) scale(0.97)"/><text x="-154" y="-49" text-anchor="end">Living</text><circle r="9" class="core"/></svg></div>
       <div>
         <h3>The Life Assessment</h3>
-        <p>Not sure where to begin? A free mirror across the five pillars of a conscious life — Identity, The Mind, Relationships, Purpose and Living. Your scores aren't judgements; they're a starting point, and they show you where to begin.</p>
-        <a href="life-assessment.html" class="feature-link">Take the assessment <i class="bi bi-arrow-right"></i></a>
+        <p>Not sure where to begin? A free mirror across the five pillars of a conscious life. Your scores aren't judgements. They're a starting point, and they show you where to begin.</p>
+        <a href="life-assessment.html" class="btn">Take the Assessment</a>
       </div>
     </div>
-
-    <div class="feature-row flip">
-      <div class="feature-visual"><span class="dot" style="bottom:16%;right:12%;"></span><i class="bi bi-flower1 fv-ico"></i></div>
+    <div class="way flip">
+      <div class="way-art"><svg viewBox="-290 -200 640 370" role="img" aria-label="A branch with seven leaves, one for each day"><path class="stem" d="M-245 105C-120 90 40 60 245-75"/><g transform="translate(-226 103)"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-14.0) scale(0.52)"/><text class="n" x="-7" y="-22" text-anchor="middle">1</text></g><g transform="translate(-164 93)"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(126.5) scale(0.59)"/><text class="n" x="27" y="26" text-anchor="middle">2</text></g><g transform="translate(-96 79)"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-17.0) scale(0.66)"/><text class="n" x="-11" y="-29" text-anchor="middle">3</text></g><g transform="translate(-23 58)"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(123.5) scale(0.73)"/><text class="n" x="34" y="29" text-anchor="middle">4</text></g><g transform="translate(56 28)"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-20.0) scale(0.80)"/><text class="n" x="-15" y="-36" text-anchor="middle">5</text></g><g transform="translate(141 -13)"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(120.5) scale(0.87)"/><text class="n" x="42" y="31" text-anchor="middle">6</text></g><g transform="translate(233 -67)"><path class="p gold" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(38.0) scale(0.94)"/><text class="n dk" x="32" y="-35" text-anchor="middle">7</text></g></svg></div>
       <div>
         <h3>7-Day Journeys</h3>
-        <p>One idea, two honest questions, one simple practice and one small action — each day for seven days. A single area of your life, explored gently, with a before-and-after reflection so you can see what shifted.</p>
-        <a href="journeys.html" class="feature-link">Explore the journeys <i class="bi bi-arrow-right"></i></a>
+        <p>One idea, a few honest questions, one simple practice and one small action, each day for seven days. A single area of your life, explored gently, with a before-and-after reflection so you can see what shifted.</p>
+        <a href="journeys.html" class="btn">Explore the Journeys</a>
       </div>
     </div>
-
-    <div class="feature-row">
-      <div class="feature-visual"><span class="dot" style="top:20%;right:16%;"></span><i class="bi bi-fire fv-ico"></i></div>
+    <div class="way">
+      <div class="way-art"><svg viewBox="-290 -250 580 290" role="img" aria-label="Twenty-one leaves rising like a sun, in four stages: Calm, Truth, Choice and Practice"><g transform="rotate(-90.0) translate(0 -112)"><path class="p s0" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(-81.0) translate(0 -112)"><path class="p s0" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(-72.0) translate(0 -112)"><path class="p s0" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(-63.0) translate(0 -112)"><path class="p s0" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(-54.0) translate(0 -112)"><path class="p s0" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(-45.0) translate(0 -112)"><path class="p s0" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><text x="-196" y="-77" text-anchor="middle">Calm</text><g transform="rotate(-36.0) translate(0 -112)"><path class="p s1" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(-27.0) translate(0 -112)"><path class="p s1" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(-18.0) translate(0 -112)"><path class="p s1" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(-9.0) translate(0 -112)"><path class="p s1" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(0.0) translate(0 -112)"><path class="p s1" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(9.0) translate(0 -112)"><path class="p s1" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><text x="-49" y="-202" text-anchor="middle">Truth</text><g transform="rotate(18.0) translate(0 -112)"><path class="p s2" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(27.0) translate(0 -112)"><path class="p s2" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(36.0) translate(0 -112)"><path class="p s2" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(45.0) translate(0 -112)"><path class="p s2" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(54.0) translate(0 -112)"><path class="p s2" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(63.0) translate(0 -112)"><path class="p s2" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><text x="138" y="-157" text-anchor="middle">Choice</text><g transform="rotate(72.0) translate(0 -112)"><path class="p s3" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(81.0) translate(0 -112)"><path class="p s3" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><g transform="rotate(90.0) translate(0 -112)"><path class="p s3" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(0.62)"/></g><text x="190" y="-62" text-anchor="start">Practice</text><path class="core" d="M-74 0A74 74 0 0 1 74 0Z"/><text class="big" x="0" y="-18" text-anchor="middle">21 days</text><path class="stem" d="M-270 1H270"/></svg></div>
       <div>
         <h3>The 21-Day Alignment Journey</h3>
-        <p>One life. Twenty-one days. Real change. Four stages — Calm, Truth, Choice and Practice — bringing all four life areas together into one whole-life experience, designed around your real life, not an ideal one.</p>
-        <p class="form-hint" id="seatsLabel" style="margin:0 0 10px;">Founding Cohort pricing available for a limited time</p>
-        <a href="challenge.html" class="feature-link" id="flagshipCta">See the 21-Day Journey <i class="bi bi-arrow-right"></i></a>
+        <p>One life. Twenty-one days. Four stages that bring all four life areas together into one whole-life experience, designed around your real life, not an ideal one.</p>
+        <p class="form-hint" id="seatsLabel">Founding Cohort pricing available for a limited time</p>
+        <a href="challenge.html" class="btn" id="flagshipCta">See the 21-Day Journey</a>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ================= HOW EVERY SESSION WORKS (process) ================= -->
+<!-- ================= HOW EVERY SESSION WORKS ================= -->
 <section class="section tint" id="how">
   <div class="container">
-    <div class="center" style="margin-bottom:46px;">
-      <span class="dash-eyebrow">How it works</span>
-      <h2 class="display">From a single idea <span class="grad">to a way of living</span></h2>
-    </div>
-    <div class="process-grid">
-      <div class="process-item"><div class="p-num">1</div><h3>Assess</h3><p>A short, warm check-in establishes your starting point — never a diagnosis, never a score to pass.</p></div>
-      <div class="process-item"><div class="p-num">2</div><h3>Understand</h3><p>One clear idea for the day. Never more theory than you need.</p></div>
-      <div class="process-item"><div class="p-num">3</div><h3>Reflect</h3><p>Two thoughtful questions. Answer them, or simply sit with them.</p></div>
-      <div class="process-item"><div class="p-num">4</div><h3>Practise</h3><p>One simple practice, five to ten minutes, from breathing to a mindful walk.</p></div>
-      <div class="process-item"><div class="p-num">5</div><h3>Act</h3><p>One small action you can take in your real life today. Insight is only useful once it changes a Tuesday.</p></div>
-      <div class="process-item"><div class="p-num">6</div><h3>Notice</h3><p>A gentle check-in on what shifted. Progress, not perfection.</p></div>
-    </div>
+    <h2 class="display center" style="text-align:center;">From a single idea to a way of living</h2>
+    <ol class="blooms">
+      <li><svg viewBox="-110 -120 220 132" aria-hidden="true"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(1.00)"/></svg><div><h3>Assess</h3><p>A short, warm check-in finds your starting point. Never a diagnosis, never a score to pass.</p></div></li>
+      <li><svg viewBox="-110 -120 220 132" aria-hidden="true"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-7.4) scale(0.98)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(7.4) scale(0.98)"/></svg><div><h3>Understand</h3><p>One clear idea for the day. Never more theory than you need.</p></div></li>
+      <li><svg viewBox="-110 -120 220 132" aria-hidden="true"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-17.2) scale(0.94)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(17.2) scale(0.94)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(1.00)"/></svg><div><h3>Reflect</h3><p>Two thoughtful questions. Answer them, or simply sit with them.</p></div></li>
+      <li><svg viewBox="-110 -120 220 132" aria-hidden="true"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-29.4) scale(0.90)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(29.4) scale(0.90)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-9.8) scale(0.97)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(9.8) scale(0.97)"/></svg><div><h3>Practise</h3><p>One simple practice, five to ten minutes, from breathing to a mindful walk.</p></div></li>
+      <li><svg viewBox="-110 -120 220 132" aria-hidden="true"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-44.0) scale(0.85)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(44.0) scale(0.85)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-22.0) scale(0.93)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(22.0) scale(0.93)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(1.00)"/></svg><div><h3>Act</h3><p>One small action you can take in your real life today.</p></div></li>
+      <li><svg viewBox="-110 -120 220 132" aria-hidden="true"><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-60.0) scale(0.80)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(60.0) scale(0.80)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-36.0) scale(0.88)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(36.0) scale(0.88)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-12.0) scale(0.96)"/><path class="p" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(12.0) scale(0.96)"/></svg><div><h3>Notice</h3><p>A gentle check-in on what shifted. Progress, not perfection.</p></div></li>
+    </ol>
   </div>
 </section>
 
 <!-- ================= BUILT FOR ================= -->
 <section class="section" id="who">
-  <div class="container">
-    <div class="center" style="margin-bottom:44px;">
-      <span class="dash-eyebrow">Built for</span>
-      <h2 class="display">Life education for the moments <span class="grad">school skipped</span></h2>
-      <p class="lede center">Overthinking at 2am. Saying yes when you mean no. Guilt after finally setting a boundary. If any of that sounds familiar, you're exactly who this was built for.</p>
+  <div class="container duo top">
+    <div>
+      <h2 class="display">Life education for the moments school skipped</h2>
+      <p class="lede">Overthinking at 2am. Saying yes when you mean no. Guilt after finally setting a boundary. If any of that sounds familiar, you're exactly who this was built for.</p>
     </div>
-    <div class="grid grid-4">
-      <div class="card"><div class="icon"><i class="bi bi-briefcase-fill"></i></div><h3 style="font-size:1.05rem;">Successful &amp; exhausted</h3><p style="font-size:.9rem;">You're doing well on paper and still running on empty.</p></div>
-      <div class="card"><div class="icon"><i class="bi bi-people-fill"></i></div><h3 style="font-size:1.05rem;">Family expectation</h3><p style="font-size:.9rem;">"Good daughter", "good son" conditioning, guilt around boundaries.</p></div>
-      <div class="card"><div class="icon"><i class="bi bi-question-circle-fill"></i></div><h3 style="font-size:1.05rem;">Overthinkers</h3><p style="font-size:.9rem;">A mind that won't switch off, especially late at night.</p></div>
-      <div class="card"><div class="icon"><i class="bi bi-arrow-repeat"></i></div><h3 style="font-size:1.05rem;">Identity in transition</h3><p style="font-size:.9rem;">New parenthood, a career pivot, or simply feeling unmoored.</p></div>
-    </div>
+    <dl class="who">
+      <div><dt>Successful and exhausted</dt><dd>You're doing well on paper and still running on empty.</dd></div>
+      <div><dt>Carrying family expectation</dt><dd>"Good daughter", "good son" conditioning, and guilt around boundaries.</dd></div>
+      <div><dt>Overthinking everything</dt><dd>A mind that won't switch off, especially late at night.</dd></div>
+      <div><dt>In the middle of a change</dt><dd>New parenthood, a career pivot, or simply feeling unmoored.</dd></div>
+    </dl>
   </div>
 </section>
 
@@ -203,8 +170,7 @@
 <section class="section tint" id="stories">
   <div class="container">
     <div class="center" style="margin-bottom:34px;">
-      <span class="dash-eyebrow">Our founding members</span>
-      <h2 class="display">See what <span class="grad">they say</span></h2>
+      <h2 class="display">What founding members say</h2>
     </div>
     <div class="grid grid-3" id="testimonialGrid">
       <div class="testimonial-empty" style="grid-column:1/-1;">
@@ -215,17 +181,14 @@
 </section>
 
 <!-- ================= CTA BAND ================= -->
-<section class="section-tight" style="padding-top:70px;">
-  <div class="container">
-    <div class="cta-band">
-      <span class="tri sm" style="top:18px;left:6%;"></span>
-      <span class="tri" style="bottom:14px;right:8%;--r:12deg;"></span>
-      <h2 class="display" style="color:#fff;">Nobody taught us this.<br>You get to learn it now.</h2>
-      <p class="lede center">One idea. One reflection. One small action — for as long as it takes to actually change something.</p>
-      <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:24px;">
-        <a href="journeys.html" class="btn-white-pill">Explore the Journeys</a>
-        <a href="expert.html" class="btn-white-pill">Talk to Murti — free for the first 10</a>
-      </div>
+<section class="section deep closing">
+  <svg viewBox="-330 -300 660 300" aria-hidden="true"><path class="line" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-84.0) scale(1.40)"/><path class="line" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-63.0) scale(1.70)"/><path class="line" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-42.0) scale(2.00)"/><path class="line" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(-21.0) scale(2.30)"/><path class="line" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(84.0) scale(1.40)"/><path class="line" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(63.0) scale(1.70)"/><path class="line" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(42.0) scale(2.00)"/><path class="line" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(21.0) scale(2.30)"/><path class="line" d="M0 0C-30-26-27-74 0-112 27-74 30-26 0 0Z" transform="rotate(0.0) scale(2.60)"/></svg>
+  <div class="container center">
+    <h2 class="display">Nobody taught us this.<br>You get to learn it now.</h2>
+    <p class="lede center">One idea. One reflection. One small action, for as long as it takes to actually change something.</p>
+    <div class="hero-cta center">
+      <a href="journeys.html" class="btn">Explore the Journeys</a>
+      <a href="expert.html" class="btn">Talk to Murti, free for the first 10</a>
     </div>
   </div>
 </section>
@@ -234,7 +197,6 @@
 <section class="section" id="faq">
   <div class="container" style="max-width:780px;">
     <div class="center" style="margin-bottom:26px;">
-      <span class="dash-eyebrow">Questions</span>
       <h2 class="display">Before you start</h2>
     </div>
     <div id="faqList">
@@ -254,8 +216,7 @@
   <div class="container">
     <div class="contact-grid">
       <div>
-        <span class="dash-eyebrow">Contact us</span>
-        <h2 class="display">Let's start <span class="grad">a conversation.</span></h2>
+        <h2 class="display">Let's start a conversation.</h2>
         <p class="lede">Sometimes you don't need more information. You just need someone to talk to.</p>
         <div class="contact-list">
           <div><i class="bi bi-envelope-fill"></i><span>avanteiapvtltd@gmail.com</span></div>
@@ -266,7 +227,7 @@
       <div class="card" style="padding:34px;">
         <h3>Connect with Murti</h3>
         <p>Book a private 1:1 video session — and if you're one of the first ten founding members, your first 30 minutes on any life area are on us.</p>
-        <a href="expert.html" class="btn btn-primary btn-block">Book a Conversation</a>
+        <a href="expert.html" class="btn btn-block">Book a Conversation</a>
         <p class="form-hint" style="margin-top:12px;text-align:center;">Prefer to start on your own? <a href="life-assessment.html" style="color:var(--terracotta);font-weight:700;">Take the free Life Assessment</a></p>
       </div>
     </div>
@@ -284,6 +245,7 @@
         <h4>Explore</h4>
         <a href="index.html">Home</a>
         <a href="journeys.html">Journeys</a>
+        <a href="courses.html">Courses</a>
         <a href="life-assessment.html">Life Assessment</a>
         <a href="expert.html">Talk to an Expert</a>
       </div>
@@ -312,7 +274,10 @@
 
 <script type="module" src="js/main.js"></script>
 <script type="module">
-  import { db, doc, getDoc, collection, getDocs, query, orderBy, limit, PRICING } from "./js/firebase-config.js";
+  import { PRICING } from "./js/config.js";
+  import { call } from "./js/api.js";
+
+  const home = call("home");
 
   function escapeHtml(str) {
     const d = document.createElement("div");
@@ -324,10 +289,8 @@
   // read fails), the "Yours could be here" placeholder already in the markup stays.
   (async () => {
     try {
-      const snap = await getDocs(query(collection(db, "testimonials"), orderBy("publishedAt", "desc"), limit(6)));
-      if (snap.empty) return;
-      const items = [];
-      snap.forEach(d => items.push(d.data()));
+      const items = (await home).testimonials;
+      if (!items.length) return;
       document.getElementById("testimonialGrid").innerHTML = items.map(t => `
         <div class="testimonial">
           <i class="bi bi-quote" style="font-size:1.8rem;color:var(--terracotta);line-height:1;"></i>
@@ -345,12 +308,10 @@
 
   (async () => {
     try {
-      const snap = await getDoc(doc(db, "meta", "foundingCohort"));
-      const taken = snap.exists() ? (snap.data().seatsTaken || 0) : 0;
+      const taken = (await home).foundingTaken;
       const total = PRICING.founding.seatsTotal;
       const left = Math.max(total - taken, 0);
       const label = document.getElementById("seatsLabel");
-      const cta = document.getElementById("flagshipCta");
       if (label) label.textContent = `Opens after your first 7-day journey · Founding price £${PRICING.founding.amount} (usually £${PRICING.standard.amount}) — ${left} of ${total} seats left`;
     } catch (e) {
       const label = document.getElementById("seatsLabel");

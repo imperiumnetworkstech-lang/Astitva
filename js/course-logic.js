@@ -4,15 +4,13 @@
 // - Streak: consecutive calendar days on which at least one module was completed.
 // - The 21-Day Alignment Journey opens after any 7-day journey is completed, then needs payment.
 // - Free access: admins get everything; an admin can grant a friend's email free
-//   journeys / 21-day / 1:1 sessions (grants/{email} in Firestore).
-import { db, doc, getDoc, isAdminEmail } from "./firebase-config.js";
+//   journeys / 21-day / 1:1 sessions. The server works this out and sends it as me.access.
 
 export const JOURNEY_MODULES = 7;
 export const CHALLENGE_MODULES = 21;
 
 export function toDate(ts) {
   if (!ts) return null;
-  if (typeof ts.toDate === "function") return ts.toDate();
   if (ts instanceof Date) return ts;
   const d = new Date(ts);
   return isNaN(d) ? null : d;
@@ -68,15 +66,7 @@ export function courseState(total, progress = {}, { unlockAll = false } = {}) {
 }
 
 // ---------------- Streak ----------------
-// Stored on the user doc as { current, best, lastDay }.
-export function nextStreak(streak) {
-  const today = dayKey();
-  const s = streak || { current: 0, best: 0, lastDay: null };
-  if (s.lastDay === today) return s;
-  const current = s.lastDay === yesterdayKey() ? (s.current || 0) + 1 : 1;
-  return { current, best: Math.max(s.best || 0, current), lastDay: today };
-}
-
+// { current, best, lastDay }. The server counts it when a module or lesson is saved.
 // What to show right now: a streak survives until the end of the day after its last module.
 export function liveStreak(streak) {
   if (!streak || !streak.lastDay) return 0;
@@ -90,34 +80,12 @@ export function activeDays(userData) {
     Object.values(j.days || {}).forEach(d => { if (d.completed) days.add(dayKey(d.completedAt)); });
   });
   Object.values(userData.challengeProgress || {}).forEach(d => { if (d.completed) days.add(dayKey(d.completedAt)); });
+  Object.values(userData.courses || {}).forEach(c => Object.values(c.done || {}).forEach(d => days.add(dayKey(d.at))));
   days.delete(null);
   return days;
 }
 
 // ---------------- Access ----------------
-export async function loadGrant(user) {
-  if (!user || !user.email) return null;
-  try {
-    const snap = await getDoc(doc(db, "grants", user.email.toLowerCase()));
-    return snap.exists() ? snap.data() : null;
-  } catch (e) {
-    return null; // no grant, or rules not deployed yet
-  }
-}
-
-export function accessFor(user, grant) {
-  const admin = isAdminEmail(user && user.email);
-  const g = grant || {};
-  return {
-    admin,
-    granted: !!grant,
-    freeJourneys: admin || !!g.journeys,
-    freeChallenge: admin || !!g.challenge,
-    freeExpert: admin || !!g.expert,
-    skipOrder: admin || !!g.skipOrder
-  };
-}
-
 export function completedJourneySlugs(userData) {
   return Object.entries(userData.journeys || {}).filter(([, j]) => j && j.completed).map(([slug]) => slug);
 }

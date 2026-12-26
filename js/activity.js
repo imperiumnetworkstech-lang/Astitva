@@ -217,7 +217,7 @@ const RENDERERS = {
         <div class="ab-ring-inputs">
           ${b.rings.map((r, i) => `<label><span>${esc(r)}</span><input type="text" data-i="${i}" placeholder="Names, things…"></label>`).join("")}
         </div>
-        <button type="button" class="btn btn-primary btn-block" id="abStart">Start the experiment <i class="bi bi-arrow-right"></i></button>`;
+        <button type="button" class="btn btn-block" id="abStart">Start the experiment <i class="bi bi-arrow-right"></i></button>`;
       el.querySelectorAll("input").forEach(inp => {
         inp.value = names[+inp.dataset.i] || "";
         inp.addEventListener("input", () => { names[+inp.dataset.i] = inp.value; ctx.set(b.key, names.slice()); });
@@ -257,7 +257,7 @@ const RENDERERS = {
       <div class="ab-breathe">
         <div class="ab-breath-orb"><span>Ready</span></div>
         <p class="ab-breath-count form-hint">${b.count} slow, deep breaths</p>
-        <button type="button" class="btn btn-outline btn-sm">Begin</button>
+        <button type="button" class="btn btn-sm">Begin</button>
         <p class="ab-mantra" hidden>“${esc(b.mantra)}”</p>
       </div>`;
     const orb = el.querySelector(".ab-breath-orb"), word = orb.querySelector("span");
@@ -295,7 +295,7 @@ const RENDERERS = {
         <textarea rows="6" placeholder="Write freely. When you're finished, read it once."></textarea>
         <p class="form-hint"><i class="bi bi-shield-lock-fill icon-inline"></i>This page is never saved — not on this device, not on our servers.</p>
       </div>
-      <button type="button" class="btn btn-primary btn-block" id="abTear"><i class="bi bi-scissors"></i> Tear it up</button>
+      <button type="button" class="btn btn-block" id="abTear"><i class="bi bi-scissors"></i> Tear it up</button>
       <div class="ab-released" hidden>
         <p class="ab-mantra">${b.words.map(esc).join("<br>")}</p>
         <p class="form-hint">${esc(b.note)}</p>
@@ -322,7 +322,7 @@ const RENDERERS = {
     el.innerHTML = `${head(b)}
       <div class="timer">
         <div class="timer-ring" style="--p:0"><span class="timer-time">${fmt(left)}</span></div>
-        <button type="button" class="btn btn-outline btn-sm">Start ${b.minutes} minutes</button>
+        <button type="button" class="btn btn-sm">Start ${b.minutes} minutes</button>
         <p class="form-hint center">You can also come back to this later today.</p>
       </div>`;
     const ring = el.querySelector(".timer-ring"), time = el.querySelector(".timer-time"), btn = el.querySelector("button");
@@ -349,7 +349,7 @@ const RENDERERS = {
       <div class="ab-affirm" role="button" tabindex="0" aria-label="Show the next line">
         ${b.lines.map((l, i) => `<p class="${i === 0 ? "on" : ""}">${esc(l)}</p>`).join("")}
       </div>
-      <button type="button" class="btn btn-outline btn-block" id="abNextLine">Next line <i class="bi bi-chevron-down"></i></button>
+      <button type="button" class="btn btn-block" id="abNextLine">Next line <i class="bi bi-chevron-down"></i></button>
       ${b.note ? `<p class="form-hint" style="margin-top:10px;">${esc(b.note)}</p>` : ""}`;
     const card = el.querySelector(".ab-affirm"), btn = el.querySelector("#abNextLine");
     const advance = () => {
@@ -358,7 +358,7 @@ const RENDERERS = {
       shown++;
       if (shown >= b.lines.length) {
         btn.innerHTML = `<i class="bi bi-check2-circle"></i> I said it`;
-        btn.className = "btn btn-primary btn-block";
+        btn.className = "btn btn-block";
         btn.onclick = () => { card.classList.add("sealed"); btn.innerHTML = `<i class="bi bi-heart-fill"></i> Beautiful`; btn.disabled = true; ctx.buzz(); };
       }
     };

@@ -1,18 +1,18 @@
 // ===================== Admin dashboard =====================
-import {
-  db, doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, collection, getDocs, query, orderBy, isAdminEmail, PRICING,
-  helperAuthAndDb, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail, signOut
-} from "./firebase-config.js";
+import { PRICING } from "./config.js";
+import { call, friendlyError } from "./api.js";
 import { watchAuth } from "./auth.js";
 import { liveStreak } from "./course-logic.js";
 import { toast } from "./main.js";
-import { LIFE_AREAS } from "./journeys-data.js";
+import { LIFE_AREAS, JOURNEYS } from "./journeys-data.js";
+import { parseVideo } from "./videos.js";
+import { videoHtml } from "./module-player.js";
+import { refreshCourses } from "./admin-courses.js";
 
 const $ = (id) => document.getElementById(id);
 
 function toDate(ts) {
   if (!ts) return null;
-  if (typeof ts.toDate === "function") return ts.toDate();
   return new Date(ts);
 }
 function escapeHtml(str) {
@@ -39,9 +39,10 @@ function formatSlotDate(str) {
 }
 
 watchAuth(async (user) => {
-  if (!user || !isAdminEmail(user.email)) {
+  if (!user || !user.access.admin) {
     $("pageLoader").style.display = "none";
     $("accessDenied").style.display = "block";
+    if (!user) $("adminLogin").style.display = "";
     return;
   }
   await loadAdmin();
@@ -50,70 +51,42 @@ watchAuth(async (user) => {
 });
 
 async function loadAdmin() {
-  const [usersSnap, seatsSnap, tasterSnap, bookingsSnap, publishedSnap, grantsSnap] = await Promise.all([
-    getDocs(query(collection(db, "users"), orderBy("createdAt", "desc"))).catch(() => getDocs(collection(db, "users"))),
-    getDoc(doc(db, "meta", "foundingCohort")),
-    getDoc(doc(db, "meta", "freeTaster")),
-    getDocs(query(collection(db, "bookings"), orderBy("createdAt", "desc"))).catch(() => getDocs(collection(db, "bookings"))),
-    // Fails until the testimonials rule in firestore.rules is published — don't let that break the page.
-    getDocs(collection(db, "testimonials")).catch(() => null),
-    getDocs(collection(db, "grants")).catch(() => null)
-  ]);
+  await Promise.all([loadVideos(), loadOverview(), refreshCourses()]);
+}
 
-  const grants = [];
-  if (grantsSnap) grantsSnap.forEach(d => grants.push({ email: d.id, ...d.data() }));
+async function loadOverview() {
+  const { users, bookings, testimonials, grants, foundingTaken, tastersTaken } = await call("admin.overview");
   const grantedEmails = new Set(grants.map(g => g.email));
-  renderGrants(grants, !!grantsSnap);
-
-  const users = [];
-  usersSnap.forEach(d => users.push({ id: d.id, ...d.data() }));
-
-  const bookings = [];
-  bookingsSnap.forEach(d => bookings.push({ id: d.id, ...d.data() }));
+  renderGrants(grants);
   renderBookings(bookings);
 
-  const seatsTaken = seatsSnap.exists() ? (seatsSnap.data().seatsTaken || 0) : 0;
-  const tasterTaken = tasterSnap.exists() ? (tasterSnap.data().seatsTaken || 0) : 0;
-  const enrolledCount = users.filter(u => u.enrolled).length;
-  const journeysPurchased = users.reduce((sum, u) => sum + Object.values(u.journeys || {}).filter(j => j.paid).length, 0);
-  const day21Count = users.filter(u => u.challengeProgress && u.challengeProgress["21"] && u.challengeProgress["21"].completed).length;
+  const count = (f) => users.filter(f).length;
+  const journeysPurchased = users.reduce((sum, u) => sum + u.journeysOwned, 0);
 
   $("adminStats").innerHTML = `
     <div class="stat-pill"><div class="n">${users.length}</div><div class="l">Total Members</div></div>
     <div class="stat-pill"><div class="n">${journeysPurchased}</div><div class="l">Journeys Purchased</div></div>
-    <div class="stat-pill"><div class="n">${seatsTaken}/${PRICING.founding.seatsTotal}</div><div class="l">Founding Seats</div></div>
-    <div class="stat-pill"><div class="n">${tasterTaken}/${PRICING.freeTaster.seatsTotal}</div><div class="l">Free Tasters Claimed</div></div>
-    <div class="stat-pill"><div class="n">${enrolledCount}</div><div class="l">Enrolled (21-Day)</div></div>
-    <div class="stat-pill"><div class="n">${day21Count}</div><div class="l">Completed Day 21</div></div>
+    <div class="stat-pill"><div class="n">${foundingTaken}/${PRICING.founding.seatsTotal}</div><div class="l">Founding Seats</div></div>
+    <div class="stat-pill"><div class="n">${tastersTaken}/${PRICING.freeTaster.seatsTotal}</div><div class="l">Free Tasters Claimed</div></div>
+    <div class="stat-pill"><div class="n">${count(u => u.plan)}</div><div class="l">Enrolled (21-Day)</div></div>
+    <div class="stat-pill"><div class="n">${count(u => u.finished21)}</div><div class="l">Completed Day 21</div></div>
   `;
 
   $("usersTableBody").innerHTML = users.map(u => {
-    const journeysList = Object.values(u.journeys || {});
-    const journeysPaidCount = journeysList.filter(j => j.paid).length;
-    const journeysCompletedCount = journeysList.filter(j => j.completed).length;
-    const challengeCompleted = u.challengeProgress ? Object.values(u.challengeProgress).filter(p => p.completed).length : 0;
     const joined = toDate(u.createdAt);
-    const admin = isAdminEmail(u.email);
     return `
       <tr>
         <td>${escapeHtml(u.displayName || "—")}</td>
         <td>${escapeHtml(u.email || "—")}</td>
-        <td>${admin ? `<span class="badge badge-warn">Admin</span>` : (grantedEmails.has((u.email || "").toLowerCase()) ? `<span class="badge badge-warn">Gifted</span>` : `<span class="badge badge-lock">Member</span>`)}</td>
+        <td>${u.role === "admin" ? `<span class="badge badge-warn">Admin</span>` : (grantedEmails.has(u.email) ? `<span class="badge badge-warn">Gifted</span>` : `<span class="badge badge-lock">Member</span>`)}</td>
         <td>${liveStreak(u.streak) ? `<i class="bi bi-fire" style="color:#E8590C;"></i> ${liveStreak(u.streak)}` : "—"}</td>
-        <td>${journeysPaidCount ? `<span class="badge badge-success">${journeysPaidCount} purchased</span>` : `<span class="badge badge-lock">none</span>`}</td>
-        <td>${journeysCompletedCount || "—"}</td>
-        <td>${u.enrolled ? `<span class="badge badge-success">${escapeHtml(u.enrolledPlan || "yes")}</span>` : `<span class="badge badge-lock">no</span>`}</td>
-        <td>${u.enrolled ? `${challengeCompleted} / 21` : "—"}</td>
+        <td>${u.journeysOwned ? `<span class="badge badge-success">${u.journeysOwned} purchased</span>` : `<span class="badge badge-lock">none</span>`}</td>
+        <td>${u.journeysDone || "—"}</td>
+        <td>${u.plan ? `<span class="badge badge-success">${escapeHtml(u.plan)}</span>` : `<span class="badge badge-lock">no</span>`}</td>
+        <td>${u.plan ? `${u.challengeDays} / 21` : "—"}</td>
         <td>${joined ? joined.toLocaleDateString("en-GB") : "—"}</td>
       </tr>`;
   }).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--ink-faint);">No members yet.</td></tr>`;
-
-  const testimonials = [];
-  users.forEach(u => {
-    (u.testimonials || []).forEach(t => testimonials.push({ ...t, uid: u.id, email: u.email, displayName: u.displayName }));
-  });
-  const publishedIds = new Set();
-  if (publishedSnap) publishedSnap.forEach(d => publishedIds.add(d.id));
 
   $("testimonialsGrid").innerHTML = testimonials.length
     ? testimonials.map(t => `
@@ -128,12 +101,12 @@ async function loadAdmin() {
           </div>
         </div>
         ${t.shareOk ? (() => {
-          const published = publishedIds.has(testimonialId(t));
+          const published = !!t.published;
           return `
           <div style="margin-top:14px;">
             ${published ? `<span class="badge badge-success" style="margin-right:8px;">On homepage</span>` : ""}
-            <button class="btn btn-sm ${published ? "btn-ghost" : "btn-outline"} tm-publish-btn" type="button"
-              data-uid="${escapeHtml(t.uid)}" data-day="${escapeHtml(t.day)}" data-published="${published}">
+            <button class="btn btn-sm ${published ? "btn-ghost" : ""} tm-publish-btn" type="button"
+              data-id="${t.id}" data-published="${published}">
               ${published ? "Remove from Homepage" : "Publish to Homepage"}
             </button>
           </div>`;
@@ -143,36 +116,19 @@ async function loadAdmin() {
 
   document.querySelectorAll(".tm-publish-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
-      const t = testimonials.find(x => x.uid === btn.dataset.uid && String(x.day) === btn.dataset.day);
-      if (!t) return;
+      const publish = btn.dataset.published !== "true";
       btn.disabled = true;
       try {
-        if (btn.dataset.published === "true") {
-          await deleteDoc(doc(db, "testimonials", testimonialId(t)));
-          toast("Removed from the homepage.", "success");
-        } else {
-          // First name only — that's what the member agreed to on Day 21.
-          await setDoc(doc(db, "testimonials", testimonialId(t)), {
-            text: t.text,
-            name: (t.name || t.displayName || "").trim().split(" ")[0] || "A founding member",
-            day: t.day,
-            journeyTitle: t.journeyTitle || "",
-            publishedAt: serverTimestamp()
-          });
-          toast("Published to the homepage.", "success");
-        }
-        await loadAdmin();
+        // Only their first name is shown — that's what they agreed to.
+        await call("admin.testimonial", { id: Number(btn.dataset.id), publish });
+        toast(publish ? "Published to the homepage." : "Removed from the homepage.", "success");
+        await loadOverview();
       } catch (e) {
-        toast("Couldn't update the homepage — have the latest firestore.rules been published?", "error");
+        toast(friendlyError(e), "error");
         btn.disabled = false;
       }
     });
   });
-}
-
-// One public doc per member testimonial, so publishing twice just overwrites.
-function testimonialId(t) {
-  return `${t.uid}_day${t.day}${t.journey ? "_" + t.journey : ""}`;
 }
 
 function renderBookings(bookings) {
@@ -183,12 +139,12 @@ function renderBookings(bookings) {
     const submitted = toDate(b.createdAt);
     const emailSent = !!b.confirmationEmailSentAt;
     return `
-      <tr data-booking-id="${b.id}" data-uid="${escapeHtml(b.uid || "")}">
+      <tr data-booking-id="${b.id}">
         <td>
           ${b.type === "taster" ? `<span class="badge badge-warn" style="margin-bottom:4px;">Free Taster</span><br>` : ""}
           ${escapeHtml(b.name)}<br>
           <span style="color:var(--ink-faint);font-size:.78rem;">${escapeHtml(b.email)}</span><br>
-          <button class="btn btn-sm btn-outline bk-email-btn" type="button" style="margin-top:8px;"><i class="bi bi-envelope-fill icon-inline"></i>Send Email${emailSent ? " Again" : ""}</button>
+          <button class="btn btn-sm bk-email-btn" type="button" style="margin-top:8px;"><i class="bi bi-envelope-fill icon-inline"></i>Send Email${emailSent ? " Again" : ""}</button>
           ${emailSent ? `<div class="form-hint" style="margin-top:4px;">Sent</div>` : ""}
         </td>
         <td>${escapeHtml(b.phone)}</td>
@@ -204,8 +160,8 @@ function renderBookings(bookings) {
         </td>
         <td>${submitted ? submitted.toLocaleDateString("en-GB") : "—"}</td>
         <td style="display:flex;flex-direction:column;gap:6px;">
-          <button class="btn btn-sm btn-outline bk-save-btn" type="button">Save</button>
-          ${!b.paid ? `<button class="btn btn-sm btn-gold bk-comp-btn" type="button">Grant Free</button>` : ""}
+          <button class="btn btn-sm bk-save-btn" type="button">Save</button>
+          ${!b.paid ? `<button class="btn btn-sm bk-comp-btn" type="button">Grant Free</button>` : ""}
         </td>
       </tr>`;
   }).join("") : `<tr><td colspan="8" style="text-align:center;color:var(--ink-faint);">No session requests yet.</td></tr>`;
@@ -217,7 +173,7 @@ function renderBookings(bookings) {
       const status = row.querySelector(".bk-status-select").value;
       btn.disabled = true;
       try {
-        await updateDoc(doc(db, "bookings", bookingId), { status });
+        await call("admin.booking", { id: bookingId, status });
         toast("Status updated.", "success");
       } catch (e) {
         toast("Couldn't update status.", "error");
@@ -230,13 +186,9 @@ function renderBookings(bookings) {
     btn.addEventListener("click", async () => {
       const row = btn.closest("tr");
       const bookingId = row.dataset.bookingId;
-      const uid = row.dataset.uid;
       btn.disabled = true;
       try {
-        await updateDoc(doc(db, "bookings", bookingId), { paid: true, status: "confirmed" });
-        if (uid) {
-          await updateDoc(doc(db, "users", uid), { expertSessionPaid: true, expertSessionAt: serverTimestamp() });
-        }
+        await call("admin.booking", { id: bookingId, free: true });
         toast("Granted free access for this session.", "success");
         await loadAdmin();
       } catch (e) {
@@ -256,10 +208,7 @@ function renderBookings(bookings) {
       try {
         // Marking it confirmed here is what makes the change show up in the
         // member's own portal (expert.html reads booking.status).
-        await updateDoc(doc(db, "bookings", bookingId), {
-          status: "confirmed",
-          confirmationEmailSentAt: serverTimestamp()
-        });
+        await call("admin.booking", { id: bookingId, emailed: true });
         toast("Marked confirmed — opening your email client…", "success");
       } catch (e) {
         toast("Couldn't update status, but opening your email client anyway.", "error");
@@ -308,16 +257,127 @@ The ASTITVA Team`;
   return `mailto:${encodeURIComponent(booking.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-// ---------------- Free access grants ----------------
-// grants/{email} — read by course-logic.js loadGrant() when that person signs in.
-const GRANT_LABELS = { journeys: "7-day", challenge: "21-day", expert: "1:1", skipOrder: "skip order" };
+// ---------------- Videos ----------------
+// Links only — the files stay in Google Drive (see js/videos.js).
+const videoId = (journey, day) => `${journey}_${day}`;
+let savedVideos = new Map(); // videoId -> { journey, day, url, updatedAt }
+let videosLoaded = false;
 
-function renderGrants(grants, ok) {
-  const body = $("grantsTableBody");
-  if (!ok) {
-    body.innerHTML = `<tr><td colspan="5" style="color:var(--danger);">Couldn't load — publish the latest firestore.rules (it adds the grants rule).</td></tr>`;
+$("vdJourney").innerHTML = JOURNEYS.map(j => `<option value="${escapeHtml(j.slug)}">${escapeHtml(j.title)}</option>`).join("");
+
+const selectedVideo = () => savedVideos.get(videoId($("vdJourney").value, $("vdDay").value));
+
+function fillVideoDays() {
+  const j = JOURNEYS.find(x => x.slug === $("vdJourney").value);
+  const current = $("vdDay").value || "1";
+  $("vdDay").innerHTML = j.days.map(d => `<option value="${d.day}">Day ${d.day} — ${escapeHtml(d.theme)}${savedVideos.has(videoId(j.slug, d.day)) ? " ✓" : ""}</option>`).join("");
+  $("vdDay").value = current;
+}
+// Show the link already saved for the chosen day, if there is one.
+function fillVideoLink() {
+  const saved = selectedVideo();
+  $("vdUrl").value = saved ? saved.url : "";
+  previewVideo();
+}
+let previewedSrc = null;
+function previewVideo() {
+  const link = $("vdUrl").value.trim();
+  const v = parseVideo(link);
+  $("vdSubmit").textContent = selectedVideo() ? "Replace video" : "Save video";
+  const src = v ? v.src : link ? "bad" : "";
+  if (src === previewedSrc) return; // don't reload the player on every keystroke
+  previewedSrc = src;
+  $("vdPreview").innerHTML = v
+    ? `${videoHtml(link, "Preview")}<p class="form-hint" style="margin-bottom:18px;">Check that it plays here before saving. Members can only watch it if it's shared as "Anyone with the link".</p>`
+    : link ? `<p style="color:var(--danger);font-size:.88rem;margin-bottom:18px;">${/drive\.google\.com\/.*folders\//.test(link)
+      ? "That's a link to a folder. Open the folder, right-click one video and copy that video's link."
+      : "This doesn't look like a video link. Paste a Google Drive, YouTube or Vimeo link."}</p>` : "";
+}
+$("vdJourney").addEventListener("change", () => { fillVideoDays(); fillVideoLink(); });
+$("vdDay").addEventListener("change", fillVideoLink);
+$("vdUrl").addEventListener("input", previewVideo);
+
+async function loadVideos() {
+  const body = $("videosTableBody");
+  let list;
+  try {
+    ({ videos: list } = await call("admin.videos"));
+  } catch (e) {
+    body.innerHTML = `<tr><td colspan="5" style="color:var(--danger);">Couldn't load. Please reload the page.</td></tr>`;
+    fillVideoDays();
     return;
   }
+  savedVideos = new Map(list.map(v => [v.id, v]));
+  fillVideoDays();
+  if (!videosLoaded) { fillVideoLink(); videosLoaded = true; } else previewVideo();
+
+  const order = (v) => JOURNEYS.findIndex(j => j.slug === v.journey) * 100 + v.day;
+  body.innerHTML = list.length ? list.sort((a, b) => order(a) - order(b)).map(v => {
+    const j = JOURNEYS.find(x => x.slug === v.journey);
+    const d = j && j.days.find(x => x.day === v.day);
+    const updated = toDate(v.updatedAt);
+    const name = `${j ? j.title : v.journey}, Day ${v.day}`;
+    return `
+      <tr>
+        <td>${escapeHtml(j ? j.title : v.journey)}</td>
+        <td>Day ${escapeHtml(v.day)}${d ? ` — ${escapeHtml(d.theme)}` : ""}</td>
+        <td><a href="#" class="vd-open" data-id="${escapeHtml(v.id)}" target="_blank" rel="noopener">Open video</a></td>
+        <td>${updated ? updated.toLocaleDateString("en-GB") : "—"}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-sm vd-edit" type="button" data-id="${escapeHtml(v.id)}" aria-label="Change video for ${escapeHtml(name)}">Change</button>
+          <button class="btn btn-sm btn-ghost vd-remove" type="button" data-id="${escapeHtml(v.id)}" aria-label="Remove video for ${escapeHtml(name)}">Remove</button>
+        </td>
+      </tr>`;
+  }).join("") : `<tr><td colspan="5" style="text-align:center;color:var(--ink-faint);">No videos added yet.</td></tr>`;
+
+  body.querySelectorAll(".vd-open").forEach(a => { a.href = savedVideos.get(a.dataset.id).url; });
+  body.querySelectorAll(".vd-edit").forEach(btn => btn.addEventListener("click", () => {
+    const v = savedVideos.get(btn.dataset.id);
+    $("vdJourney").value = v.journey;
+    fillVideoDays();
+    $("vdDay").value = v.day;
+    fillVideoLink();
+    $("vdUrl").focus();
+    $("vdUrl").select();
+  }));
+  body.querySelectorAll(".vd-remove").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Remove this video from the lesson? The file stays in your Google Drive.")) return;
+    btn.disabled = true;
+    try {
+      const { journey, day } = savedVideos.get(btn.dataset.id);
+      await call("admin.video.remove", { journey, day });
+      toast("Video removed from the lesson.", "success");
+      await loadVideos();
+      fillVideoLink();
+    } catch (e) {
+      toast("Couldn't remove it — please try again.", "error");
+      btn.disabled = false;
+    }
+  }));
+}
+
+$("videoForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const link = $("vdUrl").value.trim();
+  if (!parseVideo(link)) { $("vdUrl").focus(); return; } // the reason is already shown under the box
+  const btn = $("vdSubmit");
+  btn.disabled = true;
+  try {
+    await call("admin.video.save", { journey: $("vdJourney").value, day: Number($("vdDay").value), url: link });
+    toast("Saved — it now plays in that day's lesson.", "success");
+    await loadVideos();
+  } catch (err) {
+    toast(friendlyError(err), "error");
+  }
+  btn.disabled = false;
+});
+
+// ---------------- Free access grants ----------------
+// By email, so it works before they sign up.
+const GRANT_LABELS = { journeys: "7-day", challenge: "21-day", expert: "1:1", skipOrder: "skip order" };
+
+function renderGrants(grants) {
+  const body = $("grantsTableBody");
   body.innerHTML = grants.length ? grants.map(g => {
     const added = toDate(g.createdAt);
     const what = Object.keys(GRANT_LABELS).filter(k => g[k]).map(k => `<span class="badge badge-success" style="margin:2px;">${GRANT_LABELS[k]}</span>`).join("");
@@ -335,7 +395,7 @@ function renderGrants(grants, ok) {
     if (!confirm(`Remove free access for ${btn.dataset.email}? Anything they already started stays unlocked.`)) return;
     btn.disabled = true;
     try {
-      await deleteDoc(doc(db, "grants", btn.dataset.email));
+      await call("admin.revoke", { email: btn.dataset.email });
       toast("Free access removed.", "success");
       await loadAdmin();
     } catch (e) {
@@ -354,8 +414,7 @@ $("grantForm").addEventListener("submit", async (e) => {
     challenge: $("grChallenge").checked,
     expert: $("grExpert").checked,
     skipOrder: $("grSkip").checked,
-    note: $("grNote").value.trim(),
-    createdAt: serverTimestamp()
+    note: $("grNote").value.trim()
   };
   if (!grant.journeys && !grant.challenge && !grant.expert && !grant.skipOrder) {
     toast("Tick at least one thing to give for free.", "error");
@@ -364,14 +423,18 @@ $("grantForm").addEventListener("submit", async (e) => {
   const btn = $("grSubmit");
   btn.disabled = true;
   try {
-    await setDoc(doc(db, "grants", email), grant);
-    if ($("grCreate").checked) {
-      const created = await createLoginFor(email, $("grName").value.trim());
-      toast(created
-        ? `Login created — ${email} will get an email to set their password.`
-        : `${email} already has an account — their free access applies next time they sign in.`, "success");
-    } else {
-      toast(`Done — ${email} has free access once they sign in.`, "success");
+    const createLogin = $("grCreate").checked;
+    const r = await call("admin.grant", { email, ...grant, createLogin, name: $("grName").value.trim() });
+    $("grLink").innerHTML = "";
+    if (!createLogin) toast(`Done — ${email} has free access once they sign in.`, "success");
+    else if (!r.created) toast(`${email} already has an account — their free access applies straight away.`, "success");
+    else if (r.emailed) toast(`Login created — ${email} will get an email to set their password.`, "success");
+    else {
+      toast("Login created. Send them the link below.", "success");
+      $("grLink").innerHTML = `<div class="callout" style="margin-top:16px;"><p>Email isn't set up yet, so send this link to <strong>${escapeHtml(email)}</strong> yourself. It lets them choose a password, works once and lasts 7 days.</p><input type="text" readonly aria-label="Password link"></div>`;
+      const box = $("grLink").querySelector("input");
+      box.defaultValue = r.link; // survives the form being cleared below
+      box.addEventListener("focus", () => box.select());
     }
     $("grantForm").reset();
     $("grNameWrap").style.display = "none";
@@ -379,7 +442,7 @@ $("grantForm").addEventListener("submit", async (e) => {
     $("grChallenge").checked = true;
     await loadAdmin();
   } catch (err) {
-    toast("Couldn't save — publish the latest firestore.rules first.", "error");
+    toast(friendlyError(err), "error");
   }
   btn.disabled = false;
 });
@@ -387,30 +450,3 @@ $("grantForm").addEventListener("submit", async (e) => {
 $("grCreate").addEventListener("change", () => {
   $("grNameWrap").style.display = $("grCreate").checked ? "block" : "none";
 });
-
-// Create the account on a separate Firebase instance (so the admin stays signed in),
-// write its user doc as that new user, then email a "set your password" link.
-// Returns false if the email already has an account.
-async function createLoginFor(email, name) {
-  const { auth: helperAuth, db: helperDb } = helperAuthAndDb();
-  const bytes = crypto.getRandomValues(new Uint8Array(18));
-  const tempPassword = Array.from(bytes, b => b.toString(36).padStart(2, "0")).join("") + "Aa1!";
-  let cred;
-  try {
-    cred = await createUserWithEmailAndPassword(helperAuth, email, tempPassword);
-  } catch (e) {
-    if (e && e.code === "auth/email-already-in-use") return false;
-    throw e;
-  }
-  const displayName = name || email.split("@")[0];
-  await updateProfile(cred.user, { displayName });
-  await setDoc(doc(helperDb, "users", cred.user.uid), {
-    email, displayName, photoURL: null, provider: "password",
-    createdAt: serverTimestamp(), role: "user", createdByAdmin: true,
-    enrolled: false, challengeProgress: {}, testimonials: [],
-    streak: { current: 0, best: 0, lastDay: null }
-  });
-  await sendPasswordResetEmail(helperAuth, email);
-  await signOut(helperAuth);
-  return true;
-}

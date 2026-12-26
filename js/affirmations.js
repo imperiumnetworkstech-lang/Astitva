@@ -1,11 +1,11 @@
 // ===================== I AM – The Power Within (daily affirmations) =====================
 // Source: "I AM – The Power Within" section (Murti Kerkar). Shown as a card on My
 // Learning that opens a full-screen moment: one affirmation per screen, tap to continue.
-// Saying them is recorded once a day on the user doc as affirmations: { lastDay, days }.
+// Saying them is recorded once a day for the member as affirmations: { lastDay, days }.
 // This is separate from the module streak, which only counts completed modules.
 // Members can also say them from the Affirm step of a 7-day module; both places
 // share the same once-a-day record.
-import { db, doc, updateDoc } from "./firebase-config.js";
+import { call } from "./api.js";
 import { dayKey } from "./course-logic.js";
 
 export const AFFIRMATIONS = {
@@ -32,13 +32,10 @@ export function affirmationStatus(userData) {
   return { saidToday: a.lastDay === dayKey(), days: a.days || 0 };
 }
 
-// Records today once, and keeps the caller's copy of the user doc in step.
-export async function recordAffirmations(uid, userData) {
-  const { saidToday, days } = affirmationStatus(userData);
-  if (saidToday) return;
-  const next = { lastDay: dayKey(), days: days + 1 };
-  await updateDoc(doc(db, "users", uid), { affirmations: next });
-  userData.affirmations = next;
+// Records today once, and keeps the caller's copy of the member in step.
+export async function recordAffirmations(userData) {
+  if (affirmationStatus(userData).saidToday) return;
+  userData.affirmations = await call("affirm", { today: dayKey() });
 }
 
 export function affirmationsCardHtml(saidToday, days) {
@@ -52,7 +49,7 @@ export function affirmationsCardHtml(saidToday, days) {
         <strong>${A.title}</strong>
         <span class="affirm-meta">${saidToday ? `<i class="bi bi-check-circle-fill"></i> Said today${practised ? ` · ${practised}` : ""}` : (practised || A.motto)}</span>
       </div>
-      <button type="button" class="btn ${saidToday ? "btn-outline" : "btn-gold"} btn-sm" id="affirmOpen">${saidToday ? "Repeat" : "Begin"}</button>
+      <button type="button" class="btn btn-sm" id="affirmOpen">${saidToday ? "Repeat" : "Begin"}</button>
     </div>`;
 }
 
@@ -112,8 +109,8 @@ export function openAffirmations({ saidToday, onSaid }) {
           <span class="affirm-sub">${A.closingSub}</span>
           <span class="affirm-motto">${A.motto}</span>
           ${saidToday
-            ? `<button type="button" class="btn btn-gold btn-block btn-lg" id="affirmDone">Close</button>`
-            : `<button type="button" class="btn btn-gold btn-block btn-lg" id="affirmSaid"><i class="bi bi-check2-circle"></i> I said it today</button>`}
+            ? `<button type="button" class="btn btn-block btn-lg" id="affirmDone">Close</button>`
+            : `<button type="button" class="btn btn-block btn-lg" id="affirmSaid"><i class="bi bi-check2-circle"></i> I said it today</button>`}
           <button type="button" class="btn btn-ghost btn-block" id="affirmAgain">Repeat from the start</button>
         </div>`;
       const said = stage.querySelector("#affirmSaid");

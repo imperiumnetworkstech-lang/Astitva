@@ -10,13 +10,8 @@
 <meta property="og:image" content="asset/og-image.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js">
-<link rel="modulepreload" href="js/firebase-config.js">
+<link rel="modulepreload" href="js/api.js">
 <link rel="modulepreload" href="js/main.js">
 <script src="js/boot.js"></script>
 <link rel="stylesheet" href="css/styles.css">
@@ -60,10 +55,54 @@
     <div id="accessDenied" style="display:none;" class="empty-state">
       <h2>Admins only</h2>
       <p>This page is restricted to the ASTITVA pilot team.</p>
-      <a href="dashboard.html" class="btn btn-outline">Back to My Program</a>
+      <a href="login.html" class="btn" id="adminLogin" style="display:none;">Log in</a>
+      <a href="dashboard.html" class="btn">Back to My Program</a>
     </div>
 
     <div id="adminContent" style="display:none;">
+      <div class="ac-head">
+        <div><h2 style="font-size:1.4rem;">Courses</h2>
+        <p style="max-width:560px;margin:0;">Build a course from your videos, add tasks, set a price and publish. Only people who buy it, or whom you give it to, can open the lessons.</p></div>
+        <button class="btn" type="button" id="courseNew">New course</button>
+      </div>
+      <div id="courseEditor"></div>
+      <div id="coursesList"></div>
+      <div id="courseAccess" style="display:none;">
+        <h3 style="margin-top:30px;">Who has access</h3>
+        <form id="accessForm" class="ac-give">
+          <div class="form-group"><label for="caEmail">Give a member a course for free</label><input type="email" id="caEmail" required placeholder="Their email on ASTITVA"></div>
+          <div class="form-group"><label for="caCourse">Course</label><select id="caCourse"></select></div>
+          <button class="btn" type="submit" id="caSubmit">Give access</button>
+        </form>
+        <div style="overflow-x:auto;">
+          <table class="table"><thead><tr><th>Member</th><th>Course</th><th>Paid</th><th>Date</th><th></th></tr></thead><tbody id="purchasesBody"></tbody></table>
+        </div>
+      </div>
+
+      <h2 style="font-size:1.4rem;margin-top:50px;">7-day journey videos</h2>
+      <p style="max-width:640px;">Keep the video in Google Drive and paste its link here. It plays in that day's lesson straight away.</p>
+      <div class="card" style="margin-bottom:18px;">
+        <form id="videoForm">
+          <div class="video-form-row">
+            <div class="form-group"><label for="vdJourney">Journey</label><select id="vdJourney"></select></div>
+            <div class="form-group"><label for="vdDay">Day</label><select id="vdDay"></select></div>
+          </div>
+          <div class="form-group">
+            <label for="vdUrl">Video link</label>
+            <input type="url" id="vdUrl" required inputmode="url" autocomplete="off" placeholder="https://drive.google.com/file/d/…/view" aria-describedby="vdHint">
+            <p class="form-hint" id="vdHint" style="margin-top:7px;">In Google Drive: right-click the video → <strong>Share</strong> → set General access to <strong>Anyone with the link</strong> → <strong>Copy link</strong>. YouTube and Vimeo links work too.</p>
+          </div>
+          <div id="vdPreview" style="max-width:480px;"></div>
+          <button type="submit" class="btn" id="vdSubmit">Save video</button>
+        </form>
+      </div>
+      <div style="overflow-x:auto;margin-bottom:50px;">
+        <table class="table">
+          <thead><tr><th>Journey</th><th>Day</th><th>Video</th><th>Updated</th><th></th></tr></thead>
+          <tbody id="videosTableBody"></tbody>
+        </table>
+      </div>
+
       <h2 style="font-size:1.4rem;">Free access for friends</h2>
       <p style="max-width:640px;">Anyone can sign up on their own. Use this to give someone free access — and, if you like, create their login for them. When they sign in with that email (Google or email &amp; password), it's already unlocked — no payment screens. They still go one module a day, and 7 days before 21 unless you tick the last box.</p>
       <div class="card" style="margin-bottom:18px;">
@@ -75,10 +114,11 @@
             <label class="consent-check"><input type="checkbox" id="grExpert"><span>1:1 sessions with Murti free</span></label>
             <label class="consent-check"><input type="checkbox" id="grSkip"><span>Open the 21 days without finishing a 7-day journey first</span></label>
           </div>
-          <label class="consent-check" style="border-top:1px solid var(--border);margin-top:6px;padding-top:14px;"><input type="checkbox" id="grCreate"><span>Also create their login now — they get an email with a link to set their own password. (Skip this if they'll just tap "Continue with Google".)</span></label>
+          <label class="consent-check" style="border-top:1px solid var(--border);margin-top:6px;padding-top:14px;"><input type="checkbox" id="grCreate"><span>Also create their login now — they get a link to set their own password. (Skip this if they'll just tap "Continue with Google".)</span></label>
           <div class="form-group" id="grNameWrap" style="display:none;"><label for="grName">Their name</label><input type="text" id="grName" placeholder="e.g. Priya Shah"></div>
           <div class="form-group"><label for="grNote">Note <span class="form-hint">(only you see this)</span></label><input type="text" id="grNote" placeholder="e.g. Priya — friend, pilot tester"></div>
-          <button type="submit" class="btn btn-primary" id="grSubmit">Give free access</button>
+          <button type="submit" class="btn" id="grSubmit">Give free access</button>
+          <div id="grLink"></div>
         </form>
       </div>
       <div style="overflow-x:auto;margin-bottom:50px;">
@@ -129,6 +169,7 @@
         <h4>Explore</h4>
         <a href="index.html">Home</a>
         <a href="journeys.html">Journeys</a>
+        <a href="courses.html">Courses</a>
         <a href="life-assessment.html">Life Assessment</a>
         <a href="expert.html">Talk to an Expert</a>
       </div>

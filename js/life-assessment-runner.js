@@ -1,5 +1,5 @@
 // ===================== The ASTITVA Life Assessment — runner =====================
-import { db, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "./firebase-config.js";
+import { call } from "./api.js";
 import { watchAuth } from "./auth.js";
 import { toast, PENDING_ASSESSMENT_KEY } from "./main.js";
 import { PILLARS, scoreBand } from "./life-assessment-data.js";
@@ -16,9 +16,7 @@ function escapeHtml(str) {
   return d.innerHTML;
 }
 
-watchAuth((user) => { currentUser = user; });
-
-render();
+watchAuth((user) => { currentUser = user; }, () => {});
 
 function render() {
   if (step === 0) return renderIntro();
@@ -26,76 +24,121 @@ function render() {
   return renderResults();
 }
 
+// ---------------- The five-petal flower ----------------
+// One petal per pillar, clockwise from the top. grow(i) = petal length 0-1, cls(i) = its colour.
+const PETAL = "M0 0C-66-44-60-134 0-190C60-134 66-44 0 0Z";
+function flower({ grow = () => 1, cls = () => "", sub = null, label }) {
+  const parts = PILLARS.map((p, i) => {
+    const turn = i * 72, a = turn * Math.PI / 180;
+    const x = Math.round(Math.sin(a) * 212), y = Math.round(-Math.cos(a) * 212);
+    const side = Math.abs(x) < 5 ? "middle" : i === 1 || i === 4 ? (x > 0 ? "start" : "end") : "middle";
+    const ty = i === 0 ? y - (sub ? 22 : 0) : i === 2 || i === 3 ? y + 14 : y;
+    const tx = side === "start" ? x - 14 : side === "end" ? x + 14 : x;
+    return {
+      petals: `<path class="fp-ghost" d="${PETAL}" transform="rotate(${turn})"/><path class="fp ${cls(i)}" d="${PETAL}" transform="rotate(${turn}) scale(${grow(i)})"/>`,
+      text: `<text x="${tx}" y="${ty}" text-anchor="${side}" class="${cls(i)}">${escapeHtml(p.title)}${sub ? `<tspan class="fp-num" x="${tx}" dy="30">${sub(i)}</tspan>` : ""}</text>`
+    };
+  });
+  return `<svg class="flower" viewBox="-335 -262 670 510" role="img" aria-label="${escapeHtml(label)}">
+    ${parts.map(p => p.petals).join("")}<circle class="fp-core" r="15"/>${parts.map(p => p.text).join("")}</svg>`;
+}
+const goTo = (n) => { step = n; render(); window.scrollTo({ top: 0, behavior: "instant" }); };
+
 function renderIntro() {
   $("assessContainer").innerHTML = `
-    <div class="center" style="margin-bottom:10px;">
-      <span class="eyebrow" style="justify-content:center;">The ASTITVA Life Assessment</span>
-      <h1>The Five Pillars of Conscious Living</h1>
-      <p class="lede center">Discover where you stand today — and where you are meant to be.</p>
-    </div>
-    <div class="callout" style="margin:26px 0;">
-      <p>This is not a quiz. It is a mirror. Drawing on decades of research in psychology and human development, it measures your current state across five foundational areas of a conscious, meaningful life. Your scores are not judgements — they are your starting point.</p>
-    </div>
-    <div class="grid grid-2" style="margin-bottom:30px;">
-      ${PILLARS.map(p => `
-        <div class="card">
-          <div class="icon"><i class="bi ${p.icon}"></i></div>
-          <span class="eyebrow">${p.number}</span>
-          <h3 style="font-size:1.1rem;">${escapeHtml(p.title)}</h3>
-          <p style="font-size:.88rem;">${escapeHtml(p.subtitle)}</p>
-        </div>`).join("")}
-    </div>
-    <div class="callout" style="margin-bottom:30px;">
-      <p><strong>How it works:</strong> for each statement, score yourself honestly from 1 to 10 — 1–3 rarely true, 4–6 sometimes true, 7–9 often true, 10 completely true. Be honest. No one is judging you. This is your mirror, not your report card.</p>
-    </div>
-    <div class="center"><button class="btn btn-primary" id="beginAssessBtn" type="button">Begin the Assessment</button></div>
-  `;
-  $("beginAssessBtn").addEventListener("click", () => { step = 1; render(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+    <section class="la-hero">
+      <div class="container la-split">
+        <div>
+          <h1>The Five Pillars of Conscious Living</h1>
+          <p class="lede">Discover where you stand today, and where you are meant to be.</p>
+          <button class="btn btn-lg" data-begin type="button">Begin the Assessment</button>
+          <p class="la-facts">50 short statements · 5 pillars · Free</p>
+        </div>
+        ${flower({ label: "A flower with five petals: Identity, The Mind, Relationships, Purpose and Living" })}
+      </div>
+    </section>
+    <section class="section">
+      <div class="container">
+        <div class="la-mirror">
+          <h2>This is not a quiz. It is a mirror.</h2>
+          <p>Drawing on decades of research in psychology and human development, it measures your current state across five foundational areas of a conscious, meaningful life. Your scores are not judgements. They are your starting point.</p>
+        </div>
+        <ul class="la-pillars">
+          ${PILLARS.map(p => {
+            const [, question] = p.subtitle.split(" — ");
+            return `<li><i class="bi ${p.icon}"></i><h3>${escapeHtml(p.title)}</h3><p><strong>${escapeHtml(question)}</strong></p><p>${escapeHtml(p.areas.split(" · ").join(", "))}</p></li>`;
+          }).join("")}
+        </ul>
+      </div>
+    </section>
+    <section class="section deep">
+      <div class="container">
+        <div class="deep-head"><h2>Score each statement from 1 to 10</h2><p>Be honest. No one is judging you. This is your mirror, not your report card.</p></div>
+        <svg class="la-scale" viewBox="0 0 1000 178" aria-hidden="true">
+          ${Array.from({ length: 10 }, (_, i) => `<path class="p ${i > 8 ? "gold" : ""}" d="${PETAL}" transform="translate(${50 + i * 100} 172) scale(${(.34 + i * .06).toFixed(2)})"/>`).join("")}
+        </svg>
+        <ol class="la-bands"><li><strong>1–3</strong>Rarely true</li><li><strong>4–6</strong>Sometimes true</li><li><strong>7–9</strong>Often true</li><li><strong>10</strong>Completely true</li></ol>
+        <button class="btn btn-lg" data-begin type="button">Begin the Assessment</button>
+      </div>
+    </section>`;
+  document.querySelectorAll("[data-begin]").forEach(b => b.addEventListener("click", () => goTo(1)));
 }
 
 function renderPillar(index) {
-  const p = PILLARS[index];
-  const saved = answers[p.slug] || [];
+  const p = PILLARS[index], total = p.statements.length;
+  const mine = answers[p.slug] = answers[p.slug] || [];
+  const answered = () => mine.filter(Boolean).length;
+  const [, question] = p.subtitle.split(" — ");
   $("assessContainer").innerHTML = `
-    <div style="margin-bottom:20px;">
-      <span class="eyebrow">Pillar ${index + 1} of ${PILLARS.length} · ${escapeHtml(p.title)}</span>
-      <h1 style="font-size:1.7rem;">${escapeHtml(p.subtitle)}</h1>
-      <p class="form-hint">Areas covered: ${escapeHtml(p.areas)}</p>
-    </div>
-    <form id="pillarForm" class="card">
-      ${p.statements.map((s, i) => `
-        <div class="modal-section" style="margin-bottom:24px;">
-          <p style="font-weight:600;margin-bottom:8px;">${i + 1}. ${escapeHtml(s)}</p>
-          <div class="radio-scale">
-            ${[1,2,3,4,5,6,7,8,9,10].map(v => `
-              <div class="radio-opt" style="min-width:38px;flex:none;">
-                <input type="radio" name="s${i}" id="p${index}s${i}v${v}" value="${v}" ${saved[i] === v ? "checked" : ""}>
-                <label for="p${index}s${i}v${v}" style="padding:10px 4px;">${v}</label>
-              </div>`).join("")}
-          </div>
-          <div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--ink-faint);margin-top:4px;"><span>Rarely true</span><span>Completely true</span></div>
-        </div>`).join("")}
-      <div style="display:flex;gap:12px;">
-        ${index > 0 ? `<button type="button" class="btn btn-outline" id="pillarBackBtn">Back</button>` : ""}
-        <button type="submit" class="btn btn-primary btn-block" id="pillarNextBtn">
-          <span class="btn-label">${index === PILLARS.length - 1 ? "See My Results" : "Next Pillar"}</span>
-        </button>
-      </div>
-    </form>
-  `;
-  if (index > 0) $("pillarBackBtn").addEventListener("click", () => { step -= 1; render(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+    <div class="la-ask"><div class="container la-ask-in">
+      <aside class="la-side">
+        ${flower({
+          cls: i => i < index ? "done" : i === index ? "now" : "off",
+          grow: i => i <= index ? 1 : .001,
+          label: `Pillar ${index + 1} of ${PILLARS.length}`
+        })}
+        <div>
+          <p class="la-count">Pillar ${index + 1} of ${PILLARS.length}</p>
+          <h1>${escapeHtml(p.title)}</h1>
+          <p class="la-q">${escapeHtml(question)}</p>
+          <p class="la-areas">${escapeHtml(p.areas.split(" · ").join(", "))}</p>
+          <div class="progress-line"><div id="laBar"></div></div>
+          <p class="la-left" id="laLeft" aria-live="polite"></p>
+        </div>
+      </aside>
+      <form id="pillarForm" class="la-form" novalidate>
+        ${p.statements.map((s, i) => `
+          <fieldset>
+            <legend>${escapeHtml(s)}</legend>
+            <div class="la-scale10">
+              ${[1,2,3,4,5,6,7,8,9,10].map(v => `<input type="radio" name="s${i}" id="s${i}v${v}" value="${v}" ${mine[i] === v ? "checked" : ""}><label for="s${i}v${v}">${v}</label>`).join("")}
+            </div>
+            <div class="scale-ends"><span>Rarely true</span><span>Completely true</span></div>
+          </fieldset>`).join("")}
+        <div class="la-nav">
+          <button type="button" class="btn btn-ghost" id="pillarBackBtn">Back</button>
+          <button type="submit" class="btn btn-lg">${index === PILLARS.length - 1 ? "See My Results" : `Next: ${escapeHtml(PILLARS[index + 1].title)}`}</button>
+        </div>
+      </form>
+    </div></div>`;
+
+  const progress = () => {
+    $("laBar").style.width = `${answered() / total * 100}%`;
+    $("laLeft").textContent = `${answered()} of ${total} answered`;
+  };
+  progress();
+  $("pillarBackBtn").addEventListener("click", () => goTo(step - 1));
+  $("pillarForm").addEventListener("change", (e) => { mine[Number(e.target.name.slice(1))] = Number(e.target.value); progress(); });
   $("pillarForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    const vals = [];
-    for (let i = 0; i < p.statements.length; i++) {
-      const checked = document.querySelector(`input[name="s${i}"]:checked`);
-      if (!checked) { toast("Please score every statement — even a rough honest guess is fine.", "error"); return; }
-      vals.push(parseInt(checked.value, 10));
+    const missing = p.statements.findIndex((s, i) => !mine[i]);
+    if (missing >= 0) {
+      toast("Please score every statement — even a rough honest guess is fine.", "error");
+      $(`s${missing}v1`).closest("fieldset").scrollIntoView({ behavior: "smooth", block: "center" });
+      $(`s${missing}v1`).focus({ preventScroll: true });
+      return;
     }
-    answers[p.slug] = vals;
-    step += 1;
-    render();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    goTo(step + 1);
   });
 }
 
@@ -113,9 +156,7 @@ async function renderResults() {
   const scores = Object.fromEntries(pillarScores.map(p => [p.slug, p.pct]));
   if (currentUser) {
     try {
-      await updateDoc(doc(db, "users", currentUser.uid), {
-        lifeAssessment: { scores, overall, completedAt: serverTimestamp() }
-      });
+      await call("assessment.save", { scores });
     } catch (e) { /* non-fatal — results still shown */ }
   } else {
     // Logged out: keep the result in this browser so main.js can save it to
@@ -126,45 +167,47 @@ async function renderResults() {
   }
 
   $("assessContainer").innerHTML = `
-    <div class="center" style="margin-bottom:24px;">
-      <span class="eyebrow" style="justify-content:center;">Your Results</span>
-      <h1>A complete picture of where you stand today</h1>
-    </div>
-
-    <div class="card center" style="padding:36px;margin-bottom:24px;">
-      <div class="form-hint">Your Overall Conscious Living Score</div>
-      <div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:3rem;color:var(--terracotta);">${overall}%</div>
-    </div>
-
-    <div class="card" style="margin-bottom:24px;">
-      <h3 style="font-size:1.05rem;margin-bottom:16px;">Your Pillar Breakdown</h3>
-      ${pillarScores.map(p => `
-        <div style="margin-bottom:16px;">
-          <div style="display:flex;justify-content:space-between;font-size:.88rem;margin-bottom:6px;">
-            <strong>${p.icon ? `<i class="bi ${p.icon} icon-inline"></i>` : ""}${escapeHtml(p.title)}</strong>
-            <span style="color:var(--ink-faint);">${p.pct}% · ${p.band.label}</span>
+    <section class="la-hero">
+      <div class="container la-split">
+        <div>
+          <p class="la-overall"><strong>${overall}%</strong><span>Your overall conscious living score</span></p>
+          <h1>Where you stand today</h1>
+          <p class="lede">Your scores show where you are, not where you will be. Low scores are not failures. They are areas that haven't yet had the attention they deserve.</p>
+        </div>
+        ${flower({
+          grow: i => pillarScores[i].pct / 100,
+          cls: i => pillarScores[i].slug === lowest.slug ? "low" : "",
+          sub: i => `${pillarScores[i].pct}%`,
+          label: `Your scores: ${pillarScores.map(p => `${p.title} ${p.pct}%`).join(", ")}`
+        })}
+      </div>
+    </section>
+    <section class="section">
+      <div class="container la-results">
+        <div>
+          <h2>Your five pillars</h2>
+          <ul class="la-bars">
+            ${pillarScores.map(p => `
+              <li>
+                <div><strong>${escapeHtml(p.title)}</strong><span>${p.band.label}</span><b>${p.pct}%</b></div>
+                <div class="progress-line"><div class="${p.slug === lowest.slug ? "low" : ""}" style="width:${p.pct}%;"></div></div>
+              </li>`).join("")}
+          </ul>
+        </div>
+        <div class="la-next">
+          <img src="asset/area-${lowest.lifeArea}.webp" alt="">
+          <div>
+            <h2>Where to begin</h2>
+            <p>Right now, <strong>${escapeHtml(lowest.title)}</strong> looks like your greatest room to grow.${firstJourney ? ` A good place to start is the 7-day journey <strong>${escapeHtml(firstJourney.title)}</strong>.` : ""}</p>
+            ${firstJourney
+              ? `<a href="${currentUser ? `journey.html#${firstJourney.slug}` : "login.html#signup"}" class="btn">${currentUser ? "Begin This Journey" : "Start Free to Begin"}</a>`
+              : `<a href="journeys.html" class="btn">Explore Journeys</a>`}
+            ${!currentUser ? `<p class="la-save">Create a free account to save these results.</p>` : ""}
+            <a href="journeys.html" class="btn btn-ghost">Explore All Journeys</a>
           </div>
-          <div class="seats-bar"><div class="seats-bar-fill" style="width:${p.pct}%;"></div></div>
-        </div>`).join("")}
-    </div>
-
-    <div class="callout" style="margin-bottom:24px;">
-      <p><strong>Your assessment is a starting point.</strong> Your scores show you where you are — not where you will be. Low scores are not failures — they're simply areas that haven't yet received the attention they deserve.</p>
-    </div>
-
-    <div class="card center" style="padding:32px;">
-      <span class="eyebrow" style="justify-content:center;">Where To Begin</span>
-      <p style="font-size:1.02rem;color:var(--ink);">Right now, <strong>${escapeHtml(lowest.title)}</strong> looks like your greatest room to grow. ${firstJourney ? `A good place to start:` : ""}</p>
-      ${firstJourney ? `
-        <h3 style="margin:12px 0;">${escapeHtml(firstJourney.title)}</h3>
-        <a href="${currentUser ? `journey.html#${firstJourney.slug}` : "login.html#signup"}" class="btn btn-primary">${currentUser ? "Begin This Journey" : "Start Free to Begin"}</a>
-      ` : `<a href="journeys.html" class="btn btn-primary">Explore Journeys</a>`}
-    </div>
-
-    ${!currentUser ? `<p class="form-hint center" style="margin-top:16px;">Create a free account to save these results and track how they change over time.</p>` : ""}
-
-    <div class="center" style="margin-top:26px;">
-      <a href="journeys.html" class="btn btn-ghost">Explore All Journeys</a>
-    </div>
-  `;
+        </div>
+      </div>
+    </section>`;
 }
+
+render();

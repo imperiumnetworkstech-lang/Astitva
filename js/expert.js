@@ -1,15 +1,12 @@
 // ===================== Talk to an Expert page =====================
 // Flow: fill an appointment request form (name/phone/preferred date+time/message)
-// -> pay (or free instantly if admin) -> request sits as a booking doc that the
+// -> pay (or free instantly if admin) -> request is saved as a booking that the
 // admin dashboard can see and manage.
-import {
-  db, doc, collection, getDoc, setDoc, updateDoc, serverTimestamp, increment,
-  isAdminEmail, PRICING, ZOOM_JOIN_URL, CALENDLY_URL
-} from "./firebase-config.js";
-import { watchAuth, ensureUserDoc, ensureConsent } from "./auth.js";
-import { loadGrant, accessFor } from "./course-logic.js";
+import { PRICING, ZOOM_JOIN_URL, CALENDLY_URL } from "./config.js";
+import { call, friendlyError } from "./api.js";
+import { watchAuth, refreshMe, ensureConsent } from "./auth.js";
 import { toast } from "./main.js";
-import { openCheckout } from "./payment.js";
+import { buy, WAITING_MESSAGE } from "./payment.js";
 import { LIFE_AREAS } from "./journeys-data.js";
 
 const $ = (id) => document.getElementById(id);
@@ -63,19 +60,16 @@ watchAuth(async (user) => {
     return;
   }
   currentUser = user;
-  isAdmin = isAdminEmail(user.email);
-  // Profile and free-access grant in parallel — each round trip is ~0.4s.
-  const [snap, grant] = await Promise.all([ensureUserDoc(user), loadGrant(user)]);
-  await ensureConsent(user, snap.data());
-  freeSession = accessFor(user, grant).freeExpert;
-  userData = snap.data() || {};
+  isAdmin = user.access.admin;
+  freeSession = user.access.freeExpert;
+  userData = user;
+  await ensureConsent(user);
   await render();
   $("pageLoader").style.display = "none";
 });
 
 async function reloadUser() {
-  const snap = await getDoc(doc(db, "users", currentUser.uid));
-  userData = snap.data() || {};
+  userData = currentUser = await refreshMe();
 }
 
 function renderLoggedOut() {
@@ -86,7 +80,7 @@ function renderLoggedOut() {
       <li><i class="bi bi-camera-video-fill"></i><span><strong>Full 60-minute session</strong> — £${PRICING.expertSession.amount}</span></li>
       <li><i class="bi bi-laptop"></i><span>Joins right here on the site — no app to install</span></li>
     </ul>
-    <a href="login.html#signup" class="btn btn-primary btn-block">Sign in to book</a>`;
+    <a href="login.html#signup" class="btn btn-block">Sign in to book</a>`;
 }
 
 async function render() {
@@ -100,7 +94,7 @@ function renderCohortCall() {
   if (enrolled) {
     $("cohortCallBody").innerHTML = `
       <p class="form-hint">Open during the scheduled weekly call time. If the room looks empty, you're early — the link works all week.</p>
-      <button class="btn btn-outline btn-block" id="joinCohortBtn" type="button">Join This Week's Call</button>
+      <button class="btn btn-block" id="joinCohortBtn" type="button">Join This Week's Call</button>
       <div id="cohortZoomWrap" style="margin-top:18px;"></div>
     `;
     $("joinCohortBtn").addEventListener("click", () => {
@@ -109,26 +103,18 @@ function renderCohortCall() {
   } else {
     $("cohortCallBody").innerHTML = `
       <p class="form-hint">Weekly calls are for members of the 21-Day Alignment Journey.</p>
-      <a href="challenge.html" class="btn btn-outline btn-block">See the 21-Day Alignment Journey</a>
+      <a href="challenge.html" class="btn btn-block">See the 21-Day Alignment Journey</a>
     `;
   }
 }
 
 // ---------------- 1:1 expert session: request form -> payment -> status ----------------
 async function getTasterSeatsTaken() {
-  try {
-    const snap = await getDoc(doc(db, "meta", "freeTaster"));
-    return snap.exists() ? (snap.data().seatsTaken || 0) : 0;
-  } catch (e) { return 0; }
+  try { return (await call("home")).tastersTaken; } catch (e) { return 0; }
 }
 
 async function renderExpertSession() {
-  let booking = null;
-  if (userData.expertBookingId) {
-    const bSnap = await getDoc(doc(db, "bookings", userData.expertBookingId));
-    if (bSnap.exists()) booking = { id: bSnap.id, ...bSnap.data() };
-  }
-
+  const booking = userData.booking;
   if (!booking || booking.status === "completed" || booking.status === "cancelled") {
     await renderBookingForm(booking);
   } else {
@@ -165,7 +151,7 @@ async function renderBookingForm(previousBooking) {
     <form id="bookingForm">
       <div class="form-group">
         <label for="bkName">Your name</label>
-        <input type="text" id="bkName" required autocomplete="name" value="${escapeHtml(userData.displayName || currentUser.displayName || "")}">
+        <input type="text" id="bkName" required autocomplete="name" value="${escapeHtml(userData.displayName || "")}">
       </div>
       <div class="form-group">
         <label for="bkEmail">Email</label>
@@ -199,7 +185,7 @@ async function renderBookingForm(previousBooking) {
         <label for="bkMessage">What would you like to talk about?</label>
         <textarea id="bkMessage" required placeholder="A little context helps Murti prepare for your session"></textarea>
       </div>
-      <button type="submit" class="btn btn-gold btn-block" id="bkSubmit">
+      <button type="submit" class="btn btn-block" id="bkSubmit">
         <span class="btn-label">${submitLabel()}</span>
       </button>
       <p class="form-hint" style="margin-top:10px;">We'll confirm your exact slot by email before the session.</p>
@@ -244,74 +230,41 @@ async function handleBookingSubmit(e) {
   btn.disabled = true;
   btn.querySelector(".btn-label").textContent = "Saving…";
 
-  const ref = doc(collection(db, "bookings"));
-  const bookingData = {
-    uid: currentUser.uid,
-    type: isTaster ? "taster" : "standard",
-    name,
-    email: currentUser.email,
-    phone,
-    area: isTaster ? area : "",
-    preferredDate: date,
-    preferredTime: time,
-    message,
-    // Free requests (taster / gifted) wait for Murti to confirm a time, like paid ones.
-    status: isAdmin ? "confirmed" : ((freeSession || isTaster) ? "paid" : "pending_payment"),
-    paid: !!(freeSession || isTaster),
-    free: !!(freeSession || isTaster),
-    createdAt: serverTimestamp()
-  };
-
   try {
-    await setDoc(ref, bookingData);
-    await updateDoc(doc(db, "users", currentUser.uid), {
-      expertBookingId: ref.id,
-      ...((freeSession || isTaster) ? { expertSessionPaid: true, expertSessionAt: serverTimestamp() } : {}),
-      ...(isTaster ? { usedFreeTaster: true } : {})
-    });
-    if (isTaster) {
-      await setDoc(doc(db, "meta", "freeTaster"), { seatsTaken: increment(1) }, { merge: true });
-    }
+    await call("booking.create", { type: isTaster ? "taster" : "standard", name, phone, message, area, date, time });
     await reloadUser();
-
-    if (freeSession) {
-      toast(isAdmin ? "Appointment confirmed — admin free access." : "Request sent — Murti will email you to confirm a time.", "success");
-      await render();
-      return;
-    }
-    if (isTaster) {
-      toast("Your free taster is booked — Murti will email you to arrange a time.", "success");
-      await render();
-      return;
-    }
-
-    openCheckout({
-      amount: PRICING.expertSession.amount,
-      label: "1:1 Session with Murti",
-      description: `Appointment request — ${formatDate(date)} at ${timeLabel(time)}`,
-      email: currentUser.email,
-      name,
-      onSuccess: async (paymentId, meta) => {
-        await updateDoc(doc(db, "bookings", ref.id), {
-          paid: true, status: "paid", paymentId, paymentTestMode: !!meta.test
-        });
-        await updateDoc(doc(db, "users", currentUser.uid), {
-          expertSessionPaid: true, expertSessionAt: serverTimestamp()
-        });
-        await reloadUser();
-        toast(meta.test ? "Test payment recorded — request sent to Murti!" : "Payment received — request sent to Murti!", "success");
-        await render();
-      },
-      onDismiss: async () => {
-        // Booking stays saved as pending_payment; show the "complete payment" status view instead of a blank form.
-        await render();
-      }
-    });
   } catch (err) {
-    toast("Something went wrong saving your request — please try again.", "error");
+    toast(friendlyError(err), "error");
     btn.disabled = false;
     btn.querySelector(".btn-label").textContent = submitLabel();
+    return;
   }
+  // The request is saved from here on; if payment isn't finished, the page offers it again.
+  await render();
+  if (freeSession) toast(isAdmin ? "Appointment confirmed — admin free access." : "Request sent — Murti will email you to confirm a time.", "success");
+  else if (isTaster) toast("Your free taster is booked — Murti will email you to arrange a time.", "success");
+  else await payForBooking(userData.booking);
+}
+
+async function payForBooking(booking) {
+  const btn = $("payNowBtn");
+  btn.disabled = true;
+  try {
+    const result = await buy("expert", booking.id, {
+      label: `1:1 Session with Murti — ${formatDate(booking.preferredDate)} at ${timeLabel(booking.preferredTime)}`,
+      me: currentUser, onConfirming: () => { btn.textContent = "Confirming your payment…"; }
+    });
+    if (result === "waiting") { btn.textContent = "Payment not confirmed yet"; $("cancelBookingBtn").remove(); toast(WAITING_MESSAGE, "error"); return; }
+    if (result === "paid") {
+      await reloadUser();
+      await render();
+      toast("Payment received — request sent to Murti!", "success");
+      return;
+    }
+  } catch (err) {
+    toast(friendlyError(err), "error");
+  }
+  btn.disabled = false;
 }
 
 function renderBookingStatus(booking) {
@@ -325,16 +278,16 @@ function renderBookingStatus(booking) {
   let actionHtml = "";
   if (booking.status === "pending_payment") {
     actionHtml = `
-      <button class="btn btn-gold btn-block" id="payNowBtn" type="button">Complete Payment — £${PRICING.expertSession.amount}</button>
+      <button class="btn btn-block" id="payNowBtn" type="button">Complete Payment — £${PRICING.expertSession.amount}</button>
       <button class="btn btn-ghost btn-block" id="cancelBookingBtn" type="button" style="margin-top:8px;">Cancel this request</button>`;
   } else if (booking.status === "paid") {
     actionHtml = `
       <div class="callout" style="margin-bottom:12px;"><p>Murti will email <strong>${escapeHtml(booking.email)}</strong> to confirm your time. The "Join" button appears here once it's confirmed.</p></div>
-      ${calendlyReady ? `<a href="${CALENDLY_URL}" target="_blank" rel="noopener" class="btn btn-outline btn-block">Pick a time now</a>` : ""}`;
+      ${calendlyReady ? `<a href="${CALENDLY_URL}" target="_blank" rel="noopener" class="btn btn-block">Pick a time now</a>` : ""}`;
   } else if (canJoin) {
     actionHtml = `
-      ${calendlyReady ? `<a href="${CALENDLY_URL}" target="_blank" rel="noopener" class="btn btn-outline btn-block" style="margin-bottom:12px;">Change my time</a>` : ""}
-      <button class="btn btn-primary btn-block" id="joinExpertBtn" type="button">Join Your Session</button>
+      ${calendlyReady ? `<a href="${CALENDLY_URL}" target="_blank" rel="noopener" class="btn btn-block" style="margin-bottom:12px;">Change my time</a>` : ""}
+      <button class="btn btn-block" id="joinExpertBtn" type="button">Join Your Session</button>
       <div id="expertZoomWrap" style="margin-top:18px;"></div>
     `;
   }
@@ -353,34 +306,14 @@ function renderBookingStatus(booking) {
   `;
 
   const payBtn = $("payNowBtn");
-  if (payBtn) {
-    payBtn.addEventListener("click", () => {
-      openCheckout({
-        amount: PRICING.expertSession.amount,
-        label: "1:1 Session with Murti",
-        description: `Appointment request — ${formatDate(booking.preferredDate)} at ${timeLabel(booking.preferredTime)}`,
-        email: currentUser.email,
-        name: booking.name,
-        onSuccess: async (paymentId, meta) => {
-          await updateDoc(doc(db, "bookings", booking.id), {
-            paid: true, status: "paid", paymentId, paymentTestMode: !!meta.test
-          });
-          await updateDoc(doc(db, "users", currentUser.uid), {
-            expertSessionPaid: true, expertSessionAt: serverTimestamp()
-          });
-          toast(meta.test ? "Test payment recorded — request sent to Murti!" : "Payment received — request sent to Murti!", "success");
-          await reloadUser();
-          await render();
-        }
-      });
-    });
-  }
+  if (payBtn) payBtn.addEventListener("click", () => payForBooking(booking));
   const cancelBtn = $("cancelBookingBtn");
   if (cancelBtn) {
     cancelBtn.addEventListener("click", async () => {
       cancelBtn.disabled = true;
       try {
-        await updateDoc(doc(db, "bookings", booking.id), { status: "cancelled" });
+        await call("booking.cancel", { id: booking.id });
+        await reloadUser();
         toast("Request cancelled.", "success");
         await render();
       } catch (e) {
@@ -402,7 +335,7 @@ function zoomFrameHtml() {
   if (isPlaceholder) {
     return `
       <div class="callout">
-        <p><strong>Zoom link not configured yet.</strong> Add your real Zoom web-client join link as <code>ZOOM_JOIN_URL</code> in <code>js/firebase-config.js</code> — see README.md. Once set, the meeting opens directly in this box.</p>
+        <p><strong>Zoom link not configured yet.</strong> Add your real Zoom web-client join link as <code>ZOOM_JOIN_URL</code> in <code>js/config.js</code> — see README.md. Once set, the meeting opens directly in this box.</p>
       </div>`;
   }
   return `<div class="zoom-frame-wrap"><iframe src="${ZOOM_JOIN_URL}" allow="camera; microphone; fullscreen; speaker; display-capture" title="Zoom meeting"></iframe></div>`;

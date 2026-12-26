@@ -6,8 +6,9 @@
 //   Watch (video) -> Reflect -> Practise (+ What did I notice?) -> Activities
 //   -> Today's Action -> Affirm -> Evening Reflection   (+ Weekly Review on Day 7)
 //
-// VIDEOS: each day has `video: ""`. Paste a YouTube or Vimeo link, or a direct .mp4
-// URL, and it plays on that day's Watch step. Empty shows a "coming soon" placeholder.
+// VIDEOS: add links in admin.html -> Videos (saved in Firestore, see js/videos.js).
+// The `video: ""` here is only a fallback for a day with no saved link; if both are
+// empty the Watch step shows a "coming soon" placeholder.
 //
 // `tool` overrides the on-screen practice tool: timer, journal, three (The Three
 // Questions), rating (1-10 sliders) or life (a real-world practice, no timer).

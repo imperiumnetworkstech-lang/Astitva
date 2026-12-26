@@ -1,0 +1,15 @@
+{
+  "name": "astitva",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "node dev/setup.mjs",
+    "start": "node --env-file-if-exists=.env dev/start.mjs",
+    "make-admin": "node --env-file-if-exists=.env dev/make-admin.mjs"
+  },
+  "dependencies": {
+    "mysql2": "^3.27.0",
+    "nodemailer": "^11.3.0"
+  }
+}

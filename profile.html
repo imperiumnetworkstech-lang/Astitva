@@ -10,13 +10,8 @@
 <meta property="og:image" content="asset/og-image.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js">
-<link rel="modulepreload" href="js/firebase-config.js">
+<link rel="modulepreload" href="js/api.js">
 <link rel="modulepreload" href="js/main.js">
 <script src="js/boot.js"></script>
 <link rel="stylesheet" href="css/styles.css">
@@ -37,6 +32,7 @@
     <ul class="nav-links" id="navLinks">
       <li><a href="dashboard.html">My Learning</a></li>
       <li><a href="journeys.html">Journeys</a></li>
+      <li><a href="courses.html">Courses</a></li>
       <li><a href="challenge.html">21 Days</a></li>
       <li><a href="expert.html">Talk to Murti</a></li>
     </ul>
@@ -101,7 +97,7 @@
           <label for="pfAbout">About you <span class="form-hint">(optional, just for you)</span></label>
           <textarea id="pfAbout" placeholder="What brought you to ASTITVA?"></textarea>
         </div>
-        <button type="submit" class="btn btn-primary btn-block" id="pfSubmit"><span class="btn-label">Save Changes</span></button>
+        <button type="submit" class="btn btn-block" id="pfSubmit"><span class="btn-label">Save Changes</span></button>
       </form>
     </div>
 
@@ -110,7 +106,7 @@
       <div class="info-row"><span class="k">Member since</span><span class="v" id="infoJoined">—</span></div>
       <div class="info-row"><span class="k">Courses</span><span class="v" id="infoPlan">—</span></div>
       <div class="info-row"><span class="k">Sign-in</span><span class="v" id="infoProvider">—</span></div>
-      <button class="btn btn-outline btn-block" id="resetPwBtn" type="button" style="margin-top:14px;display:none;">Send password reset email</button>
+      <button class="btn btn-block" id="resetPwBtn" type="button" style="margin-top:14px;display:none;">Send password reset email</button>
       <button class="btn btn-ghost btn-block" id="logoutBtn" type="button" style="margin-top:8px;"><i class="bi bi-box-arrow-right"></i> Log out</button>
     </div>
 
@@ -122,7 +118,7 @@
       <div class="privacy-action">
         <span class="jr-ico"><i class="bi bi-download"></i></span>
         <div class="jr-text"><strong>Download my data</strong><span>Everything we hold about you, as a JSON file.</span></div>
-        <button class="btn btn-outline btn-sm" id="exportBtn" type="button">Download</button>
+        <button class="btn btn-sm" id="exportBtn" type="button">Download</button>
       </div>
 
       <details class="privacy-details">
@@ -130,7 +126,7 @@
         <form id="nomineeForm" style="padding-top:12px;">
           <div class="form-group"><label for="nmName">Nominee's name</label><input type="text" id="nmName" placeholder="Full name"></div>
           <div class="form-group"><label for="nmEmail">Nominee's email</label><input type="email" id="nmEmail" placeholder="name@example.com"></div>
-          <button type="submit" class="btn btn-outline btn-block btn-sm">Save nominee</button>
+          <button type="submit" class="btn btn-block btn-sm">Save nominee</button>
         </form>
       </details>
 
@@ -160,6 +156,7 @@
         <h4>Explore</h4>
         <a href="index.html">Home</a>
         <a href="journeys.html">Journeys</a>
+        <a href="courses.html">Courses</a>
         <a href="life-assessment.html">Life Assessment</a>
         <a href="expert.html">Talk to an Expert</a>
       </div>

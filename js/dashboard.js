@@ -1,18 +1,19 @@
 // ===================== My Learning — the course portal =====================
 // Two courses: 1) a 7-Day Journey (one per life area), 2) the 21-Day Alignment Journey,
 // which opens once any 7-day journey is complete. One module a day; streak on top.
-import { db, doc, getDoc, PRICING } from "./firebase-config.js";
-import { watchAuth, ensureUserDoc, ensureConsent } from "./auth.js";
+import { PRICING } from "./config.js";
+import { watchAuth, ensureConsent } from "./auth.js";
 import { CHALLENGE } from "./program-data.js";
 import { JOURNEYS, journeysFor, getArea } from "./journeys-data.js";
 import {
-  courseState, liveStreak, activeDays, dayKey, msUntilMidnight, toDate, loadGrant, accessFor,
+  courseState, liveStreak, activeDays, dayKey, msUntilMidnight, toDate,
   challengeOpen, challengeEnrolled, completedJourneySlugs, JOURNEY_MODULES, CHALLENGE_MODULES
 } from "./course-logic.js";
+import { loadShelf, doneCount, priceLabel } from "./courses.js";
 import { affirmationsCardHtml, affirmationStatus, recordAffirmations, openAffirmations } from "./affirmations.js";
 
 const $ = (id) => document.getElementById(id);
-let currentUser = null, userData = null, access = null;
+let userData = null, access = null;
 
 function escapeHtml(str) {
   const d = document.createElement("div");
@@ -30,13 +31,11 @@ function ring(pct, inner) {
 
 watchAuth(async (user) => {
   if (!user) { location.href = "login.html"; return; }
-  currentUser = user;
-  // Profile and free-access grant in parallel — each round trip is ~0.4s.
-  const [snap, grant] = await Promise.all([ensureUserDoc(user), loadGrant(user)]);
-  await ensureConsent(user, snap.data());
-  access = accessFor(user, grant);
-  userData = snap.data() || {};
+  userData = user;
+  access = user.access;
+  await ensureConsent(user);
   renderAll();
+  renderVideoCourses(); // fills in on its own; never holds up the page
   $("pageLoader").style.display = "none";
   if (location.hash === "#journeys") $("journeys").scrollIntoView({ behavior: "smooth" });
 });
@@ -69,7 +68,7 @@ function renderAll() {
 
 // ---------------- Greeting + streak ----------------
 function renderHead() {
-  const name = (userData.displayName || currentUser.displayName || "").split(" ")[0] || "there";
+  const name = userData.displayName.split(" ")[0] || "there";
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const streak = liveStreak(userData.streak);
@@ -81,7 +80,7 @@ function renderHead() {
     dt.setDate(dt.getDate() - i);
     week.push({ label: dt.toLocaleDateString("en-GB", { weekday: "narrow" }), on: days.has(dayKey(dt)), today: i === 0 });
   }
-  const photo = userData.photoURL || currentUser.photoURL;
+  const photo = userData.photoURL;
   $("portalHead").innerHTML = `
     <a href="profile.html" class="avatar avatar-md" aria-label="Your profile">${photo ? `<img class="avatar-img" src="${escapeHtml(photo)}" alt="" referrerpolicy="no-referrer">` : escapeHtml(name.charAt(0).toUpperCase())}</a>
     <div class="portal-greet">
@@ -130,7 +129,7 @@ function todayCard(label, title, text, href, cta) {
       <span class="today-label">${escapeHtml(label)}</span>
       <h2>${escapeHtml(title)}</h2>
       <p>${escapeHtml(text)}</p>
-      <a href="${href}" class="btn btn-white btn-block btn-lg">${escapeHtml(cta)} <i class="bi bi-arrow-right"></i></a>
+      <a href="${href}" class="btn btn-block btn-lg">${escapeHtml(cta)} <i class="bi bi-arrow-right"></i></a>
     </div>`;
 }
 
@@ -141,7 +140,7 @@ function renderAffirmations() {
   $("affirmOpen").addEventListener("click", () => openAffirmations({
     saidToday,
     onSaid: async () => {
-      await recordAffirmations(currentUser.uid, userData);
+      await recordAffirmations(userData);
       renderAffirmations();
     }
   }));
@@ -208,6 +207,23 @@ function tile({ cls, icon, label, title, meta, side, href, cta }) {
       </div>
       ${side}
     </a>`;
+}
+
+// ---------------- Courses from admin.html (bought ones first) ----------------
+async function renderVideoCourses() {
+  let shelf;
+  try { shelf = await loadShelf(); } catch (e) { console.warn("Couldn't load courses", e); return; }
+  const { courses, owned } = shelf;
+  if (!courses.length) return;
+  courses.sort((a, b) => owned.has(b.id) - owned.has(a.id));
+  $("videoCourses").innerHTML = `
+    <h2 class="section-label">Video courses</h2>
+    <div class="journey-list">${courses.map(c => `
+      <a href="courses.html#${c.id}" class="journey-row">
+        <img class="jr-cover" src="${escapeHtml(c.cover)}" alt="">
+        <span class="jr-text"><strong>${escapeHtml(c.title)}</strong><span>${escapeHtml(c.summary)}</span></span>
+        ${owned.has(c.id) ? `<span class="badge badge-success">${doneCount(c, (userData.courses || {})[c.id])}/${c.lessons.length}</span>` : `<strong>${priceLabel(c)}</strong>`}
+      </a>`).join("")}</div>`;
 }
 
 // ---------------- Journey picker ----------------
