@@ -1538,3 +1538,4 @@ p.adm-none{text-align:left;}
   .bp-promise{position:static;margin-top:20px;border:2px solid #A8761F;background:none;border-radius:0;} .bp-promise h2,.bp-promise > p,#signature p,#signature .bp-sig{color:#0B3B40;}
   .rs-chip[aria-pressed="true"]{background:none;color:#0B3B40;} .rs .bp textarea[data-part]{border:0;padding:0;background:none;resize:none;}
 }
+.rs-wait{padding:22vh 24px;text-align:center;color:var(--ink-soft);}

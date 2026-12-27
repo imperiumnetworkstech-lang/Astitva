@@ -182,8 +182,8 @@ $("profileForm").addEventListener("submit", async (e) => {
 // ---------------- Account ----------------
 $("resetPwBtn").addEventListener("click", async () => {
   try {
-    const { emailed } = await forgotPassword(currentUser.email);
-    toast(emailed ? "Password reset email sent — check your inbox." : "Email isn't set up yet. The link is in the window where the site is running.", emailed ? "success" : "");
+    await forgotPassword(currentUser.email);
+    toast("Password reset email sent. Check your inbox and spam folder.", "success");
   } catch (err) {
     toast(friendlyError(err), "error");
   }

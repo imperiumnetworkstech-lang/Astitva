@@ -2,7 +2,8 @@
 // Two courses: 1) a 7-Day Journey (one per life area), 2) the 21-Day Alignment Journey,
 // which opens once any 7-day journey is complete. One module a day; streak on top.
 import { PRICING } from "./config.js";
-import { watchAuth, ensureConsent } from "./auth.js";
+import { watchAuth, ensureConsent, sendConfirmation, friendlyError } from "./auth.js";
+import { toast } from "./main.js";
 import { CHALLENGE } from "./program-data.js";
 import { JOURNEYS, journeysFor, getArea } from "./journeys-data.js";
 import {
@@ -60,6 +61,7 @@ function derived() {
 function renderAll() {
   const d = derived();
   renderHead();
+  renderConfirmEmail();
   renderToday(d);
   renderAffirmations();
   renderTiles(d);
@@ -95,6 +97,22 @@ function renderHead() {
       ${week.map(w => `<div class="${w.on ? "on" : ""} ${w.today ? "today" : ""}"><span>${w.label}</span><i class="bi ${w.on ? "bi-check-lg" : "bi-dot"}"></i></div>`).join("")}
     </div>
     <p class="streak-note">${streak ? `Best streak: ${Math.max(best, streak)} day${Math.max(best, streak) === 1 ? "" : "s"}. Keep it going — one module a day.` : "Complete a module today to start your streak."}</p>`;
+}
+
+// ---------------- Confirm your email ----------------
+// Free access and the admin panel go by email, so they wait for this.
+function renderConfirmEmail() {
+  if (userData.emailConfirmed) return;
+  $("todayArea").insertAdjacentHTML("beforebegin", `
+    <div class="callout" id="confirmEmail" style="margin:18px 0;">
+      <p><strong>Confirm your email.</strong> We sent a link to ${escapeHtml(userData.email)}. Open it, then reload this page. Not there? Check your spam folder.</p>
+      <button type="button" class="btn btn-sm" style="margin-top:10px;">Send it again</button>
+    </div>`);
+  $("confirmEmail").querySelector("button").addEventListener("click", async (e) => {
+    e.target.disabled = true;
+    try { await sendConfirmation(); toast("Sent. Check your inbox and spam folder.", "success"); }
+    catch (err) { toast(friendlyError(err), "error"); e.target.disabled = false; }
+  });
 }
 
 // ---------------- The one thing to do next ----------------
@@ -255,13 +273,13 @@ function renderPicker(d) {
 }
 
 function renderSupport() {
-  const reset = load(KEYS.course, { done: {} }), days = Object.keys(reset.done).length; // kept on this device only
-  $("supportArea").innerHTML = `
+  const days = Object.keys(load(KEYS.course, { done: {} }).done).length; // kept on this device only
+  $("supportArea").innerHTML = `${challengeEnrolled(userData, access) ? `
     <a href="reset.html" class="support-card">
       <span class="jr-ico"><i class="bi bi-phone"></i></span>
-      <span class="jr-text"><strong>The Digital Life Reset</strong><span>${days ? `${days} of 21 days complete on this device` : "21 days to take your attention back. Free."}</span></span>
+      <span class="jr-text"><strong>The Digital Life Reset</strong><span>${days ? `${days} of 21 days complete on this device` : "Your activities for the 21 days"}</span></span>
       <i class="bi bi-chevron-right jr-go"></i>
-    </a>
+    </a>` : ""}
     <a href="expert.html" class="support-card">
       <span class="jr-ico"><i class="bi bi-camera-video-fill"></i></span>
       <span class="jr-text"><strong>Talk to Murti</strong><span>A private 1:1 video session — ${access.freeExpert ? "free for you" : "free 30-min taster for the first 10"}.</span></span>

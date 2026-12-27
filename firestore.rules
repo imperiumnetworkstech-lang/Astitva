@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only ASTITVA's own server may read or change anything (it checks who is asking, and who has
+    // paid). Browsers can't reach the database at all.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

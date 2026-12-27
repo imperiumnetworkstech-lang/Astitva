@@ -47,9 +47,9 @@ const slot = document.getElementById("navAuthSlot");
 // localStorage lets the signed-in menu show immediately on the next page load,
 // instead of flashing the public one while the server checks the session.
 const PAGE = location.pathname.split("/").pop() || "index.html";
-const PUBLIC_LINKS = [["index.html", "Home"], ["journeys.html", "Journeys"], ["courses.html", "Courses"], ["reset.html", "Digital Reset"], ["life-assessment.html", "Life Assessment"], ["expert.html", "Talk to Murti"]];
-const MEMBER_LINKS = [["dashboard.html", "My Learning"], ["journeys.html", "Journeys"], ["courses.html", "Courses"], ["challenge.html", "21 Days"], ["reset.html", "Digital Reset"], ["expert.html", "Talk to Murti"]];
-const ACTIVE_ALIAS = { "journey.html": "journeys.html", "reset-assessment.html": "reset.html", "blueprint.html": "reset.html" };
+const PUBLIC_LINKS = [["index.html", "Home"], ["journeys.html", "Journeys"], ["courses.html", "Courses"], ["life-assessment.html", "Life Assessment"], ["expert.html", "Talk to Murti"]];
+const MEMBER_LINKS = [["dashboard.html", "My Learning"], ["journeys.html", "Journeys"], ["courses.html", "Courses"], ["challenge.html", "21 Days"], ["expert.html", "Talk to Murti"]];
+const ACTIVE_ALIAS = { "journey.html": "journeys.html", "reset.html": "challenge.html", "reset-assessment.html": "challenge.html", "blueprint.html": "challenge.html" };
 function renderNavLinks(signedIn) {
   if (!navLinks) return;
   navLinks.querySelectorAll("li:not(.nav-mobile-auth)").forEach(li => li.remove());

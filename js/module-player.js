@@ -16,6 +16,7 @@
 //   idea, reflect: [questions], practice: "text" | null, action,
 //   notice: { intro?, type: "options"|"scale"|"text"|"testimonial", question, options?, placeholder? },
 //   activity?: { title, icon, minutes, tagline, blocks: [...], challenge?: { title?, text, items?, fromKey? } },
+//   reset?: { title, wonder, minutes, href, done } (21 days only: that day of the Digital Life Reset),
 //   yesterday?: "text of yesterday's 24-hour challenge",
 //   affirm?: { status(): { saidToday, days }, onSaid(): Promise } (optional step, see js/affirmations.js)
 //   journal days also pass: video ("" = placeholder), question, practiceNotice, tool, evening,
@@ -66,6 +67,7 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
     { key: "reflect", label: "Reflect", icon: "bi-chat-square-heart-fill" },
     ...(m.practice ? [{ key: "practise", label: "Practise", icon: "bi-wind" }] : []),
     ...(m.activity ? [{ key: "activity", label: journal ? "Activities" : "Activity", icon: m.activity.icon || "bi-stars" }] : []),
+    ...(m.reset ? [{ key: "reset", label: "Digital Reset", icon: "bi-phone" }] : []),
     { key: "act", label: journal ? "Today's Action" : "Act", icon: "bi-lightning-charge-fill" },
     ...(m.affirm ? [{ key: "affirm", label: "Affirm", icon: "bi-stars" }] : []),
     journal ? { key: "evening", label: "Evening Reflection", icon: "bi-moon-stars-fill" } : { key: "notice", label: "Notice", icon: "bi-eye-fill" },
@@ -186,6 +188,13 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
     }
     if (step.key === "activity") {
       renderActivity();
+    }
+    if (step.key === "reset") {
+      body.innerHTML = `${head}
+        <p class="step-q">${esc(m.reset.title)}</p>
+        <p class="step-idea">${esc(m.reset.wonder)}</p>
+        <a class="btn btn-block btn-lg" href="${escAttr(m.reset.href)}">${m.reset.done ? "Open it again" : "Do today's activity"}</a>
+        <p class="form-hint" style="margin-top:12px;">${m.reset.done ? "Done. " : ""}About ${m.reset.minutes} minutes. We keep your place here, so come back and press Next when you're ready.</p>`;
     }
     if (step.key === "act") {
       const ch = m.activity && m.activity.challenge;

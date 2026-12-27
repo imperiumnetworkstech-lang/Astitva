@@ -12,9 +12,11 @@ import {
   challengeOpen, challengeEnrolled, CHALLENGE_MODULES
 } from "./course-logic.js";
 import { mountPlayer, celebrationHtml } from "./module-player.js";
+import { KEYS, load } from "./reset-shared.js";
 
 const $ = (id) => document.getElementById(id);
 let currentUser = null, userData = null, access = null;
+let resetDays = null; // the Digital Life Reset's 21 activities, once they've been fetched
 
 // Each stage gets one guided practice (the 21-day content itself has none).
 const STAGE_PRACTICE = {
@@ -45,9 +47,18 @@ watchAuth(async (user) => {
   userData = user;
   access = user.access;
   await ensureConsent(user);
+  await loadReset();
   render();
   $("pageLoader").style.display = "none";
 });
+
+// Each day's activity comes from the Digital Life Reset. The course still works if it can't be fetched.
+async function loadReset() {
+  if (!challengeEnrolled(userData, access)) return;
+  try { resetDays = (await import("./reset-data.js")).DAYS; } catch (e) { console.warn("Couldn't load the Digital Life Reset", e); }
+}
+const resetDone = () => load(KEYS.course, { done: {} }).done; // kept on this device only
+const resetFor = (n) => resetDays && { title: resetDays[n - 1].title, wonder: resetDays[n - 1].wonder, minutes: resetDays[n - 1].minutes, href: `reset.html#day-${n}`, done: !!resetDone()[n] };
 
 function render() {
   if (!challengeOpen(userData, access)) return renderLocked();
@@ -63,7 +74,19 @@ const hero = (sub) => `
     ${sub}
   </div>`;
 
+const RESET_LINKS = [["reset.html", "bi-phone", "The 21 activities", "One for each day, about five minutes"], ["reset-assessment.html", "bi-bar-chart", "Assessment", "Score yourself on Day 1 and Day 21"], ["blueprint.html", "bi-gift", "My Blueprint", "Your gift to keep, in your own words"]];
+const resetCards = () => `
+  <h2 class="section-label">The Digital Life Reset</h2>
+  <p class="form-hint" style="margin:-4px 0 12px;">Your daily activities. ${Object.keys(resetDone()).length} of 21 done on this device.</p>
+  <div class="journey-list" style="margin-bottom:28px;">${RESET_LINKS.map(([href, icon, title, text]) => `
+    <a href="${href}" class="journey-row"><span class="jr-ico"><i class="bi ${icon}"></i></span><span class="jr-text"><strong>${title}</strong><span>${text}</span></span><i class="bi bi-chevron-right jr-go"></i></a>`).join("")}</div>`;
+
 const stagesPreview = () => `
+  <h2 class="section-label">What's included</h2>
+  <div class="card" style="margin-bottom:26px;">
+    <p><strong>21 daily modules</strong> in four stages, one a day.</p>
+    <p><strong>The Digital Life Reset:</strong> a short activity for every day, an assessment for Day 1 and Day 21, and My Digital Life Blueprint to keep. <a href="reset.html" style="color:var(--terracotta);font-weight:700;">See what it is</a></p>
+  </div>
   <h2 class="section-label">Four stages</h2>
   <div class="stage-cards">
     ${CHALLENGE_STAGES.map(s => `
@@ -154,6 +177,7 @@ async function join(btn, start) {
     if (result === "paid") {
       userData = currentUser = await refreshMe();
       toast("You're in — Day 1 is open.", "success");
+      await loadReset();
       render();
       return;
     }
@@ -201,6 +225,7 @@ function renderCourse() {
       <div class="progress-line"><div style="width:${pct}%"></div></div>
       <div class="progress-meta"><span>${cs.done} of 21 modules</span>${streak ? `<span class="streak-chip"><i class="bi bi-fire"></i>${streak}-day streak</span>` : ""}</div>`)}
     ${today}
+    ${resetCards()}
     ${CHALLENGE_STAGES.map(stage => {
       const days = CHALLENGE.filter(d => d.day >= stage.range[0] && d.day <= stage.range[1]);
       const doneIn = days.filter(d => cs.states[d.day - 1] === "done").length;
@@ -243,6 +268,7 @@ function renderReview(n, entry) {
       <p class="step-idea">${escapeHtml(d.watch)}</p>
       ${(entry.reflect || []).filter(Boolean).map(r => `<blockquote>${escapeHtml(r)}</blockquote>`).join("")}
       ${answer ? `<h4 class="mini-label">${escapeHtml(d.checkIn.question)}</h4><p>${escapeHtml(answer)}</p>` : ""}
+      ${resetDays ? `<a class="btn btn-block" style="margin-top:18px;" href="reset.html#day-${n}">Open this day's Digital Reset</a>` : ""}
     </div>`);
   $("backToCourse").addEventListener("click", render);
 }
@@ -259,6 +285,7 @@ function startModule(n) {
     idea: d.watch,
     reflect: [d.reflect],
     practice: STAGE_PRACTICE[d.stage] || null,
+    reset: resetFor(n),
     action: d.apply,
     notice: { intro: d.experience, type: ci.type, question: ci.question, options: ci.options, placeholder: ci.placeholder }
   }, {

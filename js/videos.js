@@ -1,5 +1,5 @@
 // ===================== Daily videos =====================
-// The video files stay in Google Drive; only the link is stored (journey_videos table).
+// The video files stay in Google Drive; only the link is stored (the videos collection).
 // Links are added in admin.html -> Videos and played on that day's Watch step.
 import { call } from "./api.js";
 

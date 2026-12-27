@@ -1,7 +1,7 @@
 // ===================== Admin dashboard =====================
 import { PRICING } from "./config.js";
 import { call, friendlyError } from "./api.js";
-import { watchAuth } from "./auth.js";
+import { watchAuth, forgotPassword } from "./auth.js";
 import { liveStreak } from "./course-logic.js";
 import { toast, handleLogout } from "./main.js";
 import { LIFE_AREAS, JOURNEYS } from "./journeys-data.js";
@@ -131,8 +131,8 @@ function renderSettings(setup) {
   const pay = { live: ["On", "Real payments are being taken."], test: ["Test mode", "Razorpay is connected with test keys, so no real money moves."], off: ["Off", "Nobody can pay with a real card until the Razorpay keys are added."] }[setup.razorpay];
   const services = [
     ["Payments (Razorpay)", ...pay],
-    ["Emails", setup.email ? "On" : "Off", setup.email ? "Password links are sent by email." : "“Forgot password” emails can't be sent until an email account is connected."],
-    ["Continue with Google", setup.google ? "On" : "Off", setup.google ? "Members can sign in with Google." : "The button is hidden. Members sign in with email and password."]
+    ["Database lock", setup.locked === false ? "To do" : "On", setup.locked === false ? "The database can still be reached from a browser, so someone could unlock paid courses. Publish the rules in Firebase now." : "Only this website's server can reach the database."],
+    ["Accounts and emails (Firebase)", "On", "Firebase handles sign-in and sends the password and confirmation emails."]
   ];
   $("setServices").innerHTML = services.map(([name, state, about]) => `<div class="adm-line"><div><strong>${name}</strong><span>${about}</span></div><span class="badge ${state === "On" ? "badge-success" : state === "Off" ? "badge-lock" : "badge-warn"}">${state}</span></div>`).join("")
     + `<p class="form-hint">These are switched on in the site's private settings file, not here, because they use secret keys.</p>`;
@@ -218,7 +218,7 @@ async function loadOverview() {
       btn.disabled = true;
       try {
         // Only their first name is shown — that's what they agreed to.
-        await call("admin.testimonial", { id: Number(btn.dataset.id), publish });
+        await call("admin.testimonial", { id: btn.dataset.id, publish });
         toast(publish ? "Published to the homepage." : "Removed from the homepage.", "success");
         await loadOverview();
       } catch (e) {
@@ -527,10 +527,10 @@ $("grantForm").addEventListener("submit", async (e) => {
     $("grLink").innerHTML = "";
     if (!createLogin) toast(`Done — ${email} has free access once they sign in.`, "success");
     else if (!r.created) toast(`${email} already has an account — their free access applies straight away.`, "success");
-    else if (r.emailed) toast(`Login created — ${email} will get an email to set their password.`, "success");
+    else if (await forgotPassword(email).then(() => true, () => false)) toast(`Login created — ${email} will get an email to set their password.`, "success");
     else {
       toast("Login created. Send them the link below.", "success");
-      $("grLink").innerHTML = `<div class="callout" style="margin-top:16px;"><p>Email isn't set up yet, so send this link to <strong>${escapeHtml(email)}</strong> yourself. It lets them choose a password, works once and lasts 7 days.</p><input type="text" readonly aria-label="Password link"></div>`;
+      $("grLink").innerHTML = `<div class="callout" style="margin-top:16px;"><p>The email couldn't be sent, so send this link to <strong>${escapeHtml(email)}</strong> yourself. It lets them choose a password and works once.</p><input type="text" readonly aria-label="Password link"></div>`;
       const box = $("grLink").querySelector("input");
       box.defaultValue = r.link; // survives the form being cleared below
       box.addEventListener("focus", () => box.select());

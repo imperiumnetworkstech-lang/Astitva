@@ -1,4 +1,5 @@
 // ===================== Digital Life Reset Assessment: the five pillars =====================
+// Sent only to members who have the 21 days (reset.content in member.mjs).
 // From ASTITVA_Digital_Life_Reset_Assessment.xlsx. basis[i] is the research behind statements[i];
 // days are where to begin in the 21 days.
 export const RESET_PILLARS = [
@@ -71,7 +72,6 @@ export const BANDS = [
   { min: 40, label: "Developing", overall: "You are awakening to what is possible. The journey has begun, and that is everything.", pillar: "This area is waking up and deserves attention." },
   { min: 0, label: "Beginning", overall: "You are exactly where you need to be. Every journey starts here.", pillar: "A low score is a seed, not a failure. Start here." }
 ];
-export const bandOf = (score) => BANDS.find(b => score >= b.min);
 
 export const ACTIVITIES = ["Social media", "Video and streaming", "Messaging and calls", "News and browsing", "Games", "Shopping", "Work or study on a screen", "Other"];
 

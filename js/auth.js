@@ -3,6 +3,7 @@
 // bookings and what they can open. api/_lib/member.mjs fullProfile() builds it.
 import { call, friendlyError } from "./api.js";
 import { CONSENT_VERSION } from "./config.js";
+import { firebaseConfig } from "./firebase-config.js";
 
 export { friendlyError };
 
@@ -37,47 +38,70 @@ export function watchAuth(cb, onError) {
   if (onError) p.catch(onError);
 }
 
-export const signUp = (name, email, password) => call("auth.signup", { name, email, password, consent: true });
-export const logIn = (email, password) => call("auth.login", { email, password });
-export const logOut = () => call("auth.logout");
-export const forgotPassword = (email) => call("auth.forgot", { email });
-export const setPassword = (token, password) => call("auth.reset", { token, password });
+// ---------------- Firebase Authentication ----------------
+// Loaded only when it's needed (signing in or out, emails), so ordinary pages stay light.
+const SDK = "https://www.gstatic.com/firebasejs/12.17.1";
+let loading = null;
+function firebase() {
+  loading ||= Promise.all([import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-auth.js`)]).then(async ([app, fb]) => {
+    const auth = fb.getAuth(app.initializeApp(firebaseConfig));
+    await auth.authStateReady();
+    return { fb, auth };
+  });
+  loading.catch(() => { loading = null; });
+  return loading.catch(() => { throw Object.assign(new Error("Couldn't load Firebase"), { code: "offline" }); });
+}
+// Hands Firebase's pass to our server, which answers with the sign-in cookie.
+const startSession = async (person, extra = {}) => call("auth.session", { idToken: await person.getIdToken(), ...extra });
 
-// ---------------- Google ----------------
+export async function signUp(name, email, password) {
+  const { fb, auth } = await firebase();
+  const { user } = await fb.createUserWithEmailAndPassword(auth, email, password);
+  fb.sendEmailVerification(user).catch(e => console.warn("Couldn't send the confirmation email", e.code));
+  return startSession(user, { name, consent: true });
+}
+export async function logIn(email, password) {
+  const { fb, auth } = await firebase();
+  return startSession((await fb.signInWithEmailAndPassword(auth, email, password)).user);
+}
+export async function logOut() {
+  await call("auth.logout");
+  const { fb, auth } = await firebase();
+  await fb.signOut(auth);
+}
+// Our cookie lasts two weeks. If this browser still knows them, sign them in again without asking.
+export async function resume() {
+  const { auth } = await firebase();
+  return auth.currentUser ? startSession(auth.currentUser) : null;
+}
+export async function forgotPassword(email) {
+  const { fb, auth } = await firebase();
+  // Never says whether the address has an account.
+  await fb.sendPasswordResetEmail(auth, email).catch(e => { if (e.code !== "auth/user-not-found") throw e; });
+}
+export async function sendConfirmation() {
+  const { fb, auth } = await firebase();
+  if (!auth.currentUser) throw Object.assign(new Error("Signed out"), { code: "signed_out" });
+  await fb.sendEmailVerification(auth.currentUser);
+}
+
 // Instagram / Facebook / LinkedIn in-app browsers are blocked by Google sign-in.
 export function isInAppBrowser() {
   return /FBAN|FBAV|Instagram|LinkedInApp|Line\/|; wv\)/i.test(navigator.userAgent || "");
 }
-
-let google = null;
-// Loads Google's script ahead of the click, because browsers only allow a pop-up straight
-// after one. Resolves false when GOOGLE_CLIENT_ID isn't set.
-export async function prepareGoogle() {
-  const { googleClientId } = await call("site");
-  if (!googleClientId) return false;
-  await new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://accounts.google.com/gsi/client";
-    s.onload = resolve;
-    s.onerror = reject;
-    document.head.appendChild(s);
-  });
-  google = googleClientId;
-  return true;
+// Browsers only allow Google's window straight after a click, so have everything loaded before it.
+export const prepareGoogle = () => firebase();
+function googleProvider(fb) {
+  const p = new fb.GoogleAuthProvider();
+  p.setCustomParameters({ prompt: "select_account" });
+  return p;
 }
-// Opens Google's window and resolves with a pass the server can check.
-export function askGoogle() {
-  return new Promise((resolve, reject) => {
-    const no = (code) => reject(Object.assign(new Error(code), { code }));
-    if (!google) { no("google_off"); return; }
-    window.google.accounts.oauth2.initTokenClient({
-      client_id: google, scope: "openid email profile", prompt: "select_account",
-      callback: (r) => r.access_token ? resolve(r.access_token) : no("google_closed"),
-      error_callback: (e) => no(e.type === "popup_failed_to_open" ? "google_blocked" : "google_closed")
-    }).requestAccessToken();
-  });
+export async function googleAuth() {
+  const { fb, auth } = await firebase();
+  const { user } = await fb.signInWithPopup(auth, googleProvider(fb))
+    .catch(e => { throw e.code === "auth/operation-not-allowed" ? Object.assign(e, { code: "google_off" }) : e; });
+  return startSession(user);
 }
-export const googleAuth = async () => call("auth.google", { accessToken: await askGoogle() });
 
 // ---------------- Consent (DPDP Act 2023 / UK GDPR) ----------------
 /**
@@ -140,9 +164,13 @@ export async function exportMyData() {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-// The server checks it's really them again, then erases everything in one go.
+// Asks for their password or Google account again, then the server erases everything in one go.
 export async function deleteMyAccount(me, password) {
-  await call("account.delete", me.provider === "google" ? { accessToken: await askGoogle() } : { password });
+  const { fb, auth } = await firebase();
+  const { user } = me.provider === "google" ? await fb.signInWithPopup(auth, googleProvider(fb))
+    : await fb.signInWithEmailAndPassword(auth, me.email, password);
+  await call("account.delete", { idToken: await user.getIdToken(true) });
+  await fb.signOut(auth).catch(() => {});
   try {
     Object.keys(localStorage).filter(k => k.startsWith("astitva_")).forEach(k => localStorage.removeItem(k));
   } catch (e) { /* storage unavailable */ }

@@ -1,84 +1,94 @@
-// Admin panel only. The router checks role = 'admin' before anything here runs.
-import { rows, one, run, insert, transaction } from "./db.mjs";
+// Admin panel only. The router checks the person is an admin before anything here runs.
+import { col, get, list, newest, out, people, rulesLocked, transaction, batch } from "./firebase.mjs";
 import { fail, str, int, email as readEmail, link, picture } from "./util.mjs";
-import { bookingOut, courseContent, coursesOut, foundingTaken, tastersTaken } from "./member.mjs";
-import { createLogin } from "./auth.mjs";
-import { mailReady } from "./mail.mjs";
+import { bookingOut, courseContent, courseOut, foundingTaken, tastersTaken, journeyOf, purchaseId } from "./member.mjs";
+import { createLogin, isAdminEmail } from "./auth.mjs";
 import { JOURNEYS } from "../../js/journeys-data.js";
 
 const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } = process.env;
 const STATUSES = ["pending_payment", "paid", "confirmed", "completed", "cancelled"];
 const courseId = (v) => /^[a-z0-9]{4,40}$/.test(v || "") ? v : fail(400, "bad_value");
-const changed = (r) => r.affectedRows ? {} : fail(404, "not_found");
+const recordId = (v) => /^[\w-]{1,200}$/.test(v || "") ? v : fail(400, "bad_value");
+// Changes a record that's already there.
+const edit = async (name, id, values) => {
+  await col(name).doc(recordId(id)).update(values).catch(e => { if (e.code === 5) fail(404, "not_found"); throw e; }); // 5: no such record
+  return {};
+};
+const byEmail = async (address) => (await list(col("users").where("email", "==", address).limit(1)))[0];
 
 export const admin = {
   async "admin.overview"() {
-    const [users, bookings, testimonials, grants, payments, founding, tasters] = await Promise.all([
-      rows(`SELECT u.id, u.name AS displayName, u.email, u.role, u.created_at AS createdAt, u.streak_current, u.streak_best, u.streak_last_day,
-          (SELECT COUNT(*) FROM journeys j WHERE j.user_id = u.id) AS journeysOwned,
-          (SELECT COUNT(*) FROM journeys j WHERE j.user_id = u.id AND j.completed_at IS NOT NULL) AS journeysDone,
-          (SELECT plan FROM challenge_members m WHERE m.user_id = u.id) AS plan,
-          (SELECT COUNT(*) FROM challenge_days d WHERE d.user_id = u.id) AS challengeDays,
-          EXISTS (SELECT 1 FROM challenge_days d WHERE d.user_id = u.id AND d.day = 21) AS finished21
-        FROM users u ORDER BY u.created_at DESC`),
-      rows("SELECT * FROM bookings ORDER BY created_at DESC"),
-      rows("SELECT t.id, t.text, t.day, t.journey_title AS journeyTitle, t.share_ok AS shareOk, t.published_at IS NOT NULL AS published, u.name AS displayName, u.email FROM testimonials t JOIN users u ON u.id = t.user_id ORDER BY t.created_at DESC"),
-      rows("SELECT email, journeys, challenge, expert, skip_order AS skipOrder, note, created_at AS createdAt FROM free_access ORDER BY created_at DESC"),
-      rows(`SELECT p.kind, p.item, p.amount, p.currency, p.payment_id AS paymentId, p.is_test AS isTest, p.paid_at AS paidAt, u.name, u.email, c.title AS courseTitle
-        FROM payments p LEFT JOIN users u ON u.id = p.user_id LEFT JOIN courses c ON p.kind = 'course' AND c.id = p.item WHERE p.status = 'paid' ORDER BY p.paid_at DESC`),
-      foundingTaken(), tastersTaken()
+    const [members, bookings, testimonials, grants, paid, courses, founding, tasters, locked] = await Promise.all([
+      col("users").select("email", "displayName", "createdAt", "streak", "journeys", "enrolled", "enrolledPlan", "challengeProgress").get(),
+      list(col("bookings")), list(col("testimonials")), list(col("grants")),
+      list(col("payments").where("status", "==", "paid")), list(col("courses").select("title")),
+      foundingTaken(), tastersTaken(), rulesLocked().catch(() => null)
     ]);
+    const users = newest(members.docs.map(snap => {
+      const u = out(snap), mine = Object.keys(u.journeys || {}).map(slug => journeyOf(u, slug)).filter(Boolean), days = Object.values(u.challengeProgress || {}).filter(d => d.completed);
+      return {
+        id: u.id, displayName: u.displayName || "", email: u.email || "", role: isAdminEmail(u.email) ? "admin" : "member", createdAt: u.createdAt || snap.createTime.toDate().toISOString(),
+        streak: u.streak || { current: 0, best: 0, lastDay: null }, journeysOwned: mine.length, journeysDone: mine.filter(j => j.completed).length,
+        plan: u.enrolled ? u.enrolledPlan || "standard" : null, challengeDays: days.length, finished21: !!u.challengeProgress?.[21]?.completed
+      };
+    }));
+    const who = Object.fromEntries(users.map(u => [u.id, u])), titles = Object.fromEntries(courses.map(c => [c.id, c.title]));
     return {
-      users: users.map(({ streak_current, streak_best, streak_last_day, ...u }) => ({ ...u, streak: { current: streak_current, best: streak_best, lastDay: streak_last_day } })),
-      bookings: bookings.map(bookingOut), testimonials, grants, payments, foundingTaken: founding, tastersTaken: tasters,
-      setup: { razorpay: !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET ? "off" : RAZORPAY_KEY_ID.startsWith("rzp_test") ? "test" : "live", email: mailReady(), google: !!process.env.GOOGLE_CLIENT_ID }
+      users, bookings: newest(bookings).map(bookingOut), grants: newest(grants.map(({ id, ...g }) => ({ ...g, email: id }))),
+      testimonials: newest(testimonials).map(t => ({ id: t.id, text: t.text, day: t.day, journeyTitle: t.journeyTitle || "", shareOk: !!t.shareOk, published: !!t.published, displayName: who[t.uid]?.displayName || t.name || "", email: who[t.uid]?.email || "" })),
+      payments: paid.sort((a, b) => b.paidAt.localeCompare(a.paidAt)).map(p => ({ kind: p.kind, item: p.item, amount: p.amount, currency: p.currency, paymentId: p.paymentId, isTest: p.isTest, paidAt: p.paidAt, name: who[p.uid]?.displayName, email: who[p.uid]?.email, courseTitle: titles[p.item] })),
+      foundingTaken: founding, tastersTaken: tasters,
+      setup: { razorpay: !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET ? "off" : RAZORPAY_KEY_ID.startsWith("rzp_test") ? "test" : "live", locked }
     };
   },
 
   // ---- Free access ----
   async "admin.grant"(ctx, b) {
-    const address = readEmail(b.email), flag = (v) => v === true ? 1 : 0;
-    const g = { journeys: flag(b.journeys), challenge: flag(b.challenge), expert: flag(b.expert), skip_order: flag(b.skipOrder), note: str(b.note, 255) };
-    await insert("free_access", { email: address, ...g, created_at: new Date() }, undefined, g);
-    return b.createLogin === true ? await createLogin(ctx, address, str(b.name, 120)) : {};
+    const address = readEmail(b.email), ref = col("grants").doc(address.replaceAll("/", ""));
+    await ref.set({
+      journeys: b.journeys === true, challenge: b.challenge === true, expert: b.expert === true, skipOrder: b.skipOrder === true,
+      note: str(b.note, 255), createdAt: (await get("grants", ref.id))?.createdAt || new Date().toISOString()
+    });
+    return b.createLogin === true ? await createLogin(address, str(b.name, 120)) : {};
   },
   async "admin.revoke"(ctx, b) {
-    await run("DELETE FROM free_access WHERE email = ?", [str(b.email, 190).toLowerCase()]);
+    await col("grants").doc(readEmail(b.email).replaceAll("/", "")).delete();
     return {};
   },
 
   // ---- Bookings and testimonials ----
   async "admin.booking"(ctx, b) {
-    const id = str(b.id, 32);
-    if (b.free === true) return changed(await run("UPDATE bookings SET paid = 1, is_free = 1, status = 'confirmed' WHERE id = ?", [id]));
-    if (b.emailed === true) return changed(await run("UPDATE bookings SET status = 'confirmed', confirmation_sent = ? WHERE id = ?", [new Date(), id]));
+    if (b.free === true) return edit("bookings", b.id, { paid: true, free: true, status: "confirmed" });
+    if (b.emailed === true) return edit("bookings", b.id, { status: "confirmed", confirmationEmailSentAt: new Date() });
     if (!STATUSES.includes(b.status)) fail(400, "bad_value");
-    return changed(await run("UPDATE bookings SET status = ? WHERE id = ?", [b.status, id]));
+    return edit("bookings", b.id, { status: b.status });
   },
   async "admin.testimonial"(ctx, b) {
-    return changed(await run("UPDATE testimonials SET published_at = ? WHERE id = ? AND share_ok = 1", [b.publish === true ? new Date() : null, int(b.id, 1, 2 ** 31)]));
+    const on = b.publish === true;
+    if (on && !(await get("testimonials", recordId(b.id)))?.shareOk) fail(404, "not_found");
+    return edit("testimonials", b.id, { published: on, publishedAt: on ? new Date() : null });
   },
 
   // ---- 7-day journey videos ----
-  async "admin.videos"() { return { videos: await rows("SELECT CONCAT(journey, '_', day) AS id, journey, day, url, updated_at AS updatedAt FROM journey_videos") }; },
+  async "admin.videos"() { return { videos: await list(col("videos")) }; },
   async "admin.video.save"(ctx, b) {
-    const slug = JOURNEYS.some(j => j.slug === b.journey) ? b.journey : fail(400, "bad_value");
-    await run("INSERT INTO journey_videos (journey, day, url, updated_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE url = VALUES(url), updated_at = VALUES(updated_at)", [slug, int(b.day, 1, 7), link(b.url), new Date()]);
+    const journey = JOURNEYS.some(j => j.slug === b.journey) ? b.journey : fail(400, "bad_value"), day = int(b.day, 1, 7);
+    await col("videos").doc(`${journey}_${day}`).set({ journey, day, url: link(b.url), updatedAt: new Date() });
     return {};
   },
   async "admin.video.remove"(ctx, b) {
-    await run("DELETE FROM journey_videos WHERE journey = ? AND day = ?", [str(b.journey, 64), int(b.day, 1, 7)]);
+    await col("videos").doc(recordId(`${str(b.journey, 64)}_${int(b.day, 1, 7)}`)).delete();
     return {};
   },
 
   // ---- Courses ----
   async "admin.courses"() {
-    const [courses, members] = await Promise.all([
-      rows("SELECT * FROM courses ORDER BY created_at DESC"),
-      rows(`SELECT m.user_id AS uid, m.course_id AS courseId, m.active, m.created_at AS createdAt, u.name, u.email, p.amount, p.currency, p.payment_id AS paymentId, p.is_test AS isTest
-        FROM course_members m JOIN users u ON u.id = m.user_id LEFT JOIN payments p ON p.order_id = m.order_id ORDER BY m.created_at DESC`)
-    ]);
-    return { courses: await coursesOut(courses), members };
+    const [courses, bought] = await Promise.all([list(col("courses")), list(col("purchases"))]);
+    const who = await people(bought.map(p => p.uid));
+    return {
+      courses: newest(courses).map(courseOut),
+      members: newest(bought).filter(p => who[p.uid]).map(p => ({ uid: p.uid, courseId: p.courseId, active: !!p.active, createdAt: p.createdAt, name: who[p.uid].displayName, email: who[p.uid].email, amount: p.amount ?? null, currency: p.currency, paymentId: p.paymentId, isTest: p.isTest }))
+    };
   },
   async "admin.course.content"(ctx, b) { return { content: await courseContent(courseId(b.id)) }; },
   // The whole course in one go. Lessons keep their id, so members keep their progress.
@@ -88,38 +98,35 @@ export const admin = {
     const lessons = Array.isArray(b.lessons) && b.lessons.length <= 200 ? b.lessons : fail(400, "bad_value");
     if (price < 0 || price > 1e6 || !["GBP", "INR"].includes(b.currency)) fail(400, "bad_value");
     if (published && (!str(b.title) || price < 1 || !lessons.length)) fail(400, "missing_field");
-    const c = { title: str(b.title, 120), summary: str(b.summary, 200), about: str(b.about, 5000), cover: picture(b.cover), price, currency: b.currency, published: published ? 1 : 0, updated_at: now };
-    await transaction(async (db) => {
-      await insert("courses", { id, ...c, created_at: now }, db, c);
-      const keep = lessons.map(l => courseId(l.id));
-      await run(`DELETE FROM lessons WHERE course_id = ? ${keep.length ? `AND id NOT IN (${keep.map(() => "?").join(",")})` : ""}`, [id, ...keep], db);
-      for (const [i, l] of lessons.entries()) {
-        const other = await one("SELECT course_id FROM lessons WHERE id = ?", [l.id], db);
-        if (other && other.course_id !== id) fail(400, "bad_value");
-        const x = { position: i, title: str(l.title, 160), video_url: l.video ? link(l.video) : "", note: str(l.note, 5000) };
-        await insert("lessons", { id: l.id, course_id: id, ...x }, db, x);
-        await run("DELETE FROM lesson_tasks WHERE lesson_id = ?", [l.id], db);
-        const tasks = Array.isArray(l.tasks) ? l.tasks.slice(0, 50) : [];
-        for (const [k, t] of tasks.entries()) {
-          await insert("lesson_tasks", { id: courseId(t.id), lesson_id: l.id, position: k, type: t.type === "write" ? "write" : "tick", text: str(t.text, 600) }, db);
-        }
-      }
+    const content = Object.fromEntries(lessons.map(l => [courseId(l.id), {
+      video: l.video ? link(l.video) : "", note: str(l.note, 5000),
+      tasks: (Array.isArray(l.tasks) ? l.tasks.slice(0, 50) : []).map(t => ({ id: courseId(t.id), type: t.type === "write" ? "write" : "tick", text: str(t.text, 600) }))
+    }]));
+    const both = batch();
+    both.set(col("courses").doc(id), {
+      title: str(b.title, 120), summary: str(b.summary, 200), about: str(b.about, 5000), cover: picture(b.cover), price, currency: b.currency, published,
+      lessons: lessons.map(l => ({ id: l.id, title: str(l.title, 160) })), createdAt: (await get("courses", id))?.createdAt || now.toISOString(), updatedAt: now
     });
+    both.set(col("courseContent").doc(id), { lessons: content });
+    await both.commit();
     return {};
   },
   async "admin.course.delete"(ctx, b) {
     const id = courseId(b.id);
-    if (await one("SELECT 1 FROM course_members WHERE course_id = ?", [id])) fail(409, "has_members");
-    return changed(await run("DELETE FROM courses WHERE id = ?", [id]));
+    if (!(await col("purchases").where("courseId", "==", id).limit(1).get()).empty) fail(409, "has_members");
+    const both = batch();
+    both.delete(col("courses").doc(id));
+    both.delete(col("courseContent").doc(id));
+    await both.commit();
+    return {};
   },
   async "admin.course.give"(ctx, b) {
-    const user = await one("SELECT id FROM users WHERE email = ?", [readEmail(b.email)]);
+    const user = await byEmail(readEmail(b.email)), id = courseId(b.course);
     if (!user) return { found: false };
-    await run("INSERT INTO course_members (user_id, course_id, active, created_at) VALUES (?, ?, 1, ?) ON DUPLICATE KEY UPDATE active = 1", [user.id, courseId(b.course), new Date()]);
+    const ref = col("purchases").doc(purchaseId(user.id, id));
+    // Access was removed before? Open it again and keep any payment details.
+    await transaction(async (t) => (await t.get(ref)).exists ? t.update(ref, { active: true }) : t.set(ref, { uid: user.id, courseId: id, active: true, via: "admin", createdAt: new Date() }));
     return { found: true };
   },
-  async "admin.course.access"(ctx, b) {
-    await run("UPDATE course_members SET active = ? WHERE user_id = ? AND course_id = ?", [b.active === true ? 1 : 0, str(b.uid, 32), courseId(b.course)]);
-    return {};
-  }
+  async "admin.course.access"(ctx, b) { return edit("purchases", purchaseId(str(b.uid, 128), courseId(b.course)), { active: b.active === true }); }
 };

@@ -22,19 +22,18 @@ export async function call(name, details = {}) {
 const MESSAGES = {
   offline: "Couldn't reach ASTITVA. Check your connection and try again.",
   signed_out: "You've been signed out. Please log in again.",
+  not_connected: "ASTITVA isn't connected to its accounts yet. Please try again later.",
   email_taken: "That email is already registered. Try logging in instead.",
   bad_email: "That doesn't look like a valid email address.",
   weak_password: "Please use at least 6 characters for your password.",
   wrong_login: "Incorrect email or password.",
-  wrong_password: "Incorrect password. Try again.",
-  consent_needed: "Please tick the box to agree first.",
+  wrong_password: "We couldn't confirm it's you. Please try again.",
   too_many_tries: "Too many attempts. Please wait a few minutes and try again.",
-  link_expired: "That link has expired or was already used. Ask for a new one below.",
-  mail_off: `Password emails aren't set up yet. Please write to ${CONTACT_EMAIL} and we'll help you get in.`,
+  email_off: "Email and password sign-in isn't switched on yet. Please use Google.",
   google_off: "Google sign-in isn't switched on yet. Please use your email below.",
-  google_refused: "Google couldn't confirm that account. Please try again.",
   google_closed: "The Google window was closed before finishing.",
   google_blocked: "Your browser stopped the Google window from opening. Tap the button again, or allow pop-ups for this site.",
+  site_not_allowed: "Google sign-in isn't allowed on this web address yet. Please use your email below.",
   payments_off: "Online payment isn't switched on yet. Please check back soon.",
   not_for_sale: "This isn't on sale at the moment.",
   seats_gone: "Those places have just been taken. Reload the page to see what's available.",
@@ -42,4 +41,13 @@ const MESSAGES = {
   missing_field: "Please fill in every field.",
   bad_picture: "That picture couldn't be used. Please try another."
 };
-export const friendlyError = (e) => MESSAGES[e && e.code] || "Something went wrong. Please try again.";
+// Firebase's own error names, in ours.
+const FIREBASE = {
+  "auth/email-already-in-use": "email_taken", "auth/invalid-email": "bad_email", "auth/weak-password": "weak_password",
+  "auth/password-does-not-meet-requirements": "weak_password", "auth/invalid-credential": "wrong_login", "auth/wrong-password": "wrong_login",
+  "auth/user-not-found": "wrong_login", "auth/user-mismatch": "wrong_password", "auth/too-many-requests": "too_many_tries",
+  "auth/network-request-failed": "offline", "auth/popup-closed-by-user": "google_closed", "auth/cancelled-popup-request": "google_closed",
+  "auth/popup-blocked": "google_blocked", "auth/unauthorized-domain": "site_not_allowed"
+};
+export const errorCode = (e) => FIREBASE[e && e.code] || (e && e.code);
+export const friendlyError = (e) => MESSAGES[errorCode(e)] || "Something went wrong. Please try again.";

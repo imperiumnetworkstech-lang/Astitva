@@ -5,8 +5,10 @@ Thumbs.db
 .git
 .env
 .env.*
+*firebase-adminsdk*.json
+firebase-key.json
+firestore.rules
 dev
-db
 Murti Videos - Edited
 *.bat
 README.md

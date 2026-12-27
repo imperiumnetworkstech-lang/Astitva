@@ -235,7 +235,7 @@ function renderLesson(i) {
   async function finish(btn) {
     btn.disabled = true;
     try {
-      await call("lesson.done", { lesson: lesson.id, answers: Object.fromEntries(tasks.map(t => [t.id, answers[t.id]])), today: dayKey() });
+      await call("lesson.done", { course: course.id, lesson: lesson.id, answers: Object.fromEntries(tasks.map(t => [t.id, answers[t.id]])), today: dayKey() });
       userData = await refreshMe();
       try { localStorage.removeItem(draftKey); } catch (e) { /* ignore */ }
       toast(saved ? "Saved." : lessonStates().includes("open") ? "Lesson finished. The next one is open." : "That was the last lesson. Well done.", "success");

@@ -7,7 +7,8 @@ members see **My Learning** with two courses:
    7-Day Journals: Know Yourself, Build Better Relationships, Find Your Purpose, Live Better,
    Daily. Starting-point check-in, then 7 days, then a closing reflection.
 2. **21-Day Alignment Journey** — unlocks once any 7-day journey is complete, then needs
-   payment (£47 founding / £147 standard). 21 modules in 4 stages.
+   payment (£47 founding / £147 standard). 21 modules in 4 stages, with the **Digital Life Reset**
+   as its daily activities.
 
 Every day follows the same flow: Watch (a video — a placeholder until you add its
 link in the admin panel) → Reflect → Practise (+ what did I notice?) → Activities →
@@ -15,65 +16,59 @@ Today's Action → Affirm → Evening Reflection, with the Weekly Review on Day 
 after the previous one is done. Completing a module keeps a **daily streak**, shown on My
 Learning and the profile. Optional 1:1 sessions with Murti over embedded Zoom.
 
-Built with plain HTML/CSS/JS, a small Node.js server (`api/`) and a **MySQL** database. Razorpay for payments.
+Built with plain HTML/CSS/JS, a small Node.js server (`api/`) and **Firebase** (accounts, emails
+and database). Razorpay for payments.
 
 ## 1. Run it on your computer
 
-Double-click **`start-astitva.bat`**. It starts the database and the site, then opens
-`http://localhost:5620`. Keep its window open while you use the site. (Or run `npm start`.)
+Do section 2 once. Then double-click **`start-astitva.bat`**. It opens `http://localhost:5620`. Keep its
+window open while you use the site: it also says if a Firebase step is still missing. (Or run `npm start`.)
+It needs [Node.js](https://nodejs.org) 22+.
 
 VS Code's **Go Live** can show the pages but not log anyone in, because it can't run the server.
 
-The first run also does the setup (`npm run setup`), which needs [Node.js](https://nodejs.org) 22+
-and XAMPP installed:
-- It creates ASTITVA's own database in the `astitva-mysql` folder in your user folder, on port
-  3307. It uses XAMPP's MySQL program but not XAMPP's databases, so other projects aren't touched.
-- It writes `.env`, which holds the passwords for this computer. Never share or commit it.
+## 2. Firebase
 
-**Make yourself admin:** sign up on the site with your email, then run
-`npm run make-admin -- your@email.com`.
+Everything is in the project `astitva-f4ace` at https://console.firebase.google.com.
 
-To look at the tables, double-click **`see-tables.bat`**. It opens phpMyAdmin at
-`http://localhost:5630` (a separate copy, so XAMPP's own phpMyAdmin is unchanged).
+**Step 1: the private key.** Project settings (the gear) → **Service accounts** → **Generate new private
+key**. Move the downloaded file (`astitva-f4ace-firebase-adminsdk-….json`) into this folder. Don't
+rename or open it. It gives full control of the database: never share, send or upload it.
 
-To use MySQL Workbench or HeidiSQL: host `127.0.0.1`, port `3307`, user
-`astitva`; the password is inside `DATABASE_URL` in `.env`.
+**Step 2: lock the database.** Firestore Database → **Rules** → replace everything with the contents of
+[firestore.rules](firestore.rules) → **Publish**. The old rules let a member change their own record,
+including what they've paid for. The old version of the site stops working once these are published.
 
-## 2. The database
+**Step 3: sign-in.** Authentication → **Sign-in method**: **Email/Password** and **Google** both on.
 
-[db/schema.sql](db/schema.sql) is the full list. Starting the site adds any missing tables.
+**Step 4: who is admin.** In `.env`, put the email after `ADMIN_EMAILS=` (commas between several). Restart
+the site, then sign up or log in with that email. It must be confirmed first: Google does that by
+itself; with a password, open the link in the email.
 
-| Table | What's in it |
+`js/firebase-config.js` holds the project's public settings (already filled in). Change it only if you
+move to a different Firebase project: Project settings → General → Your apps → Config.
+
+### What's in the database
+
+| Collection | What's in it |
 |---|---|
-| `users` | Everyone's account, details, streak, affirmations, consent, and `role` (member/admin) |
-| `sessions`, `password_resets`, `login_attempts` | Signing in safely |
-| `free_access` | Free access the admin gives by email |
+| `users` | One record per member: details, streak, journeys, 21-day progress, course answers |
+| `grants` | Free access the admin gives, by email |
 | `payments` | Every checkout, for everything sold |
-| `journeys`, `journey_days` | Who owns which 7-day journey, and what they did each day |
-| `journey_videos` | The Google Drive link for each day |
-| `challenge_members`, `challenge_days` | The 21-day programme |
-| `courses`, `lessons`, `lesson_tasks` | Video courses made in the admin panel |
-| `course_members`, `lesson_progress` | Who can open a course, and their answers |
+| `purchases` | Who can open which video course |
+| `courses`, `courseContent` | Video courses: the shop window, and the videos and tasks |
+| `videos` | The Google Drive link for each 7-day journey day |
 | `bookings` | 1:1 session requests |
-| `life_assessments` | Life Assessment results |
 | `testimonials` | What members wrote, and whether it's on the homepage |
 
-Browsers never talk to MySQL. They call `/api`, and `api/_lib/router.mjs` decides who may do what:
-anyone, signed-in members, or admins. Passwords are stored scrambled (scrypt).
+Passwords are in Firebase Authentication; nobody can read them. Browsers never reach the database.
+They call `/api`, and `api/_lib/router.mjs` decides who may do what: anyone, signed-in members, or admins.
 
 ### Settings
 
-These go in `.env` on your computer and in Vercel → Settings → **Environment Variables** for the
-live site. [.env.example](.env.example) explains each one.
-
-- `DATABASE_URL`, `DATABASE_SSL`: which database to use.
-- `GOOGLE_CLIENT_ID`: shows **Continue with Google**. Google Cloud Console → APIs & Services →
-  Credentials → your Web client → copy the Client ID, and add the site's address (and
-  `http://localhost:5620`) under **Authorized JavaScript origins**. Without it, only email works.
-- `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`: sends "set your password" emails. With Gmail use
-  `smtp.gmail.com` and an App Password. Without it, on your computer the link is printed in the
-  site's window; on the live site people are asked to write to you.
-- `SITE_URL`: the live address, used in those emails.
+These go in `.env` on your computer and in Vercel → Settings → **Environment Variables** for the live
+site: `ADMIN_EMAILS`, `FIREBASE_SERVICE_ACCOUNT` (Vercel only), `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`.
+[.env.example](.env.example) explains each one.
 
 ## 3. Razorpay
 
@@ -101,11 +96,9 @@ their 1:1 session.
 
 ## 5. Admin access
 
-Anyone with `role = 'admin'` in the `users` table gets:
+Anyone whose confirmed email is in `ADMIN_EMAILS` (section 2, step 4) gets:
 - every module of both courses open immediately, no payment needed (for previewing)
 - the admin panel at `/admin` (`admin.html`), which opens by itself when an admin logs in. Its sidebar has courses, journey videos, members, 1:1 sessions, payments, free access, testimonials and settings
-
-To add an admin, they sign up first, then you run `npm run make-admin -- their@email.com`.
 
 ### Courses
 
@@ -114,7 +107,7 @@ lessons. Each lesson has a video link and the tasks to do after watching ("do it
 "write an answer"). **Save as draft** keeps it private; **Publish course** puts it on `courses.html`.
 
 What stops people opening a course they haven't bought:
-- The server leaves the video links and tasks out unless `course_members` has an active record.
+- The server leaves the video links and tasks out unless `purchases` has an active record.
 - Only an admin, or `pay.mjs` after Razorpay confirms the money, can write that record.
 - A buyer could still pass on a Google Drive link once they have it. Drive can't prevent that.
 
@@ -124,7 +117,7 @@ Removing access doesn't refund the payment; do that in Razorpay.
 ### Daily videos
 
 Video files stay in **Google Drive** (free); only the link is saved, in the
-`journey_videos` table. In the admin panel → **Journey videos**, pick the journey and day, paste the link, check the
+`videos` collection. In the admin panel → **Journey videos**, pick the journey and day, paste the link, check the
 preview plays, and save.
 
 - Share each video in Drive as **Anyone with the link**, or members will see a "request access" page.
@@ -136,7 +129,7 @@ preview plays, and save.
 
 In `admin.html` → **Free access**, enter an email and tick what's free: 7-day
 journeys, the 21-day course, 1:1 sessions, and optionally "open the 21 days without finishing
-a 7-day journey first". This is saved in `free_access`. When that person signs in with that
+a 7-day journey first". This is saved in `grants`. When that person signs in with that
 email, the payment steps are skipped. They still
 go one module per day. **Revoke** removes the grant; anything they already started stays open.
 
@@ -180,13 +173,17 @@ form), per the "build curiosity, not a storefront" direction.
 
 ## 5d. The Digital Life Reset
 
-Three pages: `reset.html` (the 21 days), `reset-assessment.html` (scores on Day 1 and Day 21) and
-`blueprint.html` (the gift). They are free, need no account, and any day can be opened.
+Part of the 21-Day Alignment Journey: `reset.html` (21 daily activities, also a step in each day's
+module), `reset-assessment.html` (scores on Day 1 and Day 21) and `blueprint.html` (the gift). Anyone who
+hasn't got the 21 days sees what it is and how to get it.
 
-- Answers are saved **only in the visitor's browser**, because the course promises that. They are not
+- Its words are in `api/_lib/reset-days.mjs` and `api/_lib/reset-assessment.mjs`. The server sends them only
+  to people who have the 21 days. Change the wording there.
+- Any of its days can be opened, because the material says to go at your own pace.
+- Answers are saved **only in the member's browser**, because the material promises that. They are not
   in the database or the admin panel, and they don't follow someone to another device.
-- Change the wording in `js/reset-data.js` and `js/reset-assessment-data.js`.
-- `js/reset-tools.js` holds what people tap and slide each day; `js/reset-shared.js` holds the saving.
+- `js/reset-gate.js` decides who gets in, `js/reset-tools.js` holds what people tap and slide each day,
+  and `js/reset-shared.js` does the saving.
 
 ## 6. Profile photos
 
@@ -214,9 +211,10 @@ courses.html + js/course-page.js   Courses: the shop, buying, and the lessons wi
 js/courses.js           Loading courses and showing prices
 js/admin-courses.js     Admin → Courses: the course editor and who has access
 api/index.mjs           The server's one address, /api (a Vercel function)
-api/_lib/               router (who may do what), auth (login), member, admin, pay, mail, db
-db/schema.sql           The MySQL tables
-dev/                    For your computer only: setup, start, make-admin
+api/_lib/               router (who may do what), auth (login), member, admin, pay, firebase
+firestore.rules         Locks the database to browsers. Publish it in Firebase (section 2)
+js/firebase-config.js   Which Firebase project this is (public settings)
+dev/start.mjs           For your computer only: runs the site
 js/api.js               How pages call the server, and the messages for each error
 js/videos.js            Daily video links, and which links can be played
 js/affirmations.js      I AM – The Power Within: My Learning card, the Affirm step in 7-day modules, full-screen view
@@ -249,23 +247,16 @@ vercel.json              Zero-config static hosting settings for Vercel
 
 ## 9. Going live
 
-Vercel hosts the site and the server, but not MySQL, so the live site needs an online MySQL
-database first. The database on your computer can't be reached from the internet.
-
-1. Create a free **TiDB Cloud Starter** database at https://tidbcloud.com (it speaks MySQL). Pick the
-   region nearest your visitors and keep the spending limit at 0. Press **Connect**, generate a
-   password and copy the connection string.
-2. Paste it after `DATABASE_URL=` in `.env.live` (with `DATABASE_SSL=1` below it), then run
-   `node --env-file=.env.live dev/schema.mjs` to create the tables.
-3. In Vercel → your project → Settings → **Environment Variables**, add the settings from
-   section 2. Don't add `ALLOW_TEST_PAYMENTS`. In Settings → Functions, choose the region nearest
-   the database.
-4. Push to GitHub; Vercel deploys by itself (Framework Preset: **Other**, no build command).
-5. Sign up on the live site, then run `node --env-file=.env.live dev/make-admin.mjs your@email.com`.
+1. In Vercel → your project → Settings → **Environment Variables**, add `ADMIN_EMAILS`,
+   `FIREBASE_SERVICE_ACCOUNT` (open the key file in Notepad, copy everything, paste) and the two Razorpay keys.
+2. Push to GitHub; Vercel deploys by itself (Framework Preset: **Other**, no build command). If you change a
+   setting later, redeploy.
+3. In Firebase → Authentication → Settings → **Authorized domains**, add the live address.
+   `murtiwebsite.vercel.app` and `localhost` are already there.
+4. Make the GitHub repository **private**: it contains the paid course text.
 
 Vercel's free Hobby plan is for non-commercial use only. Move to Pro before taking real payments.
-
-Accounts and progress from the old Firebase version aren't copied across automatically.
+Firebase's free plan allows about 50,000 reads and 20,000 writes a day.
 
 ## 9b. Icons
 

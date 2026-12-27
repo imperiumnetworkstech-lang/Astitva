@@ -1,22 +1,13 @@
-// npm start: starts the database if it isn't running, adds any missing tables, then serves
-// the site and its API on http://localhost:5620. Vercel doesn't use this file.
+// npm start: serves the site and its API on http://localhost:5620. Vercel doesn't use this file.
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { join, extname, normalize } from "node:path";
-import { portOpen, startMysql, waitForPort } from "./mysql.mjs";
+import { connect, col, rulesLocked } from "../api/_lib/firebase.mjs";
+import { adminsSet } from "../api/_lib/auth.mjs";
+import { handle } from "../api/_lib/router.mjs";
 
-if (!process.env.DATABASE_URL) { console.error("No database yet. Run this first: npm run setup"); process.exit(1); }
-const dbUrl = new URL(process.env.DATABASE_URL);
-const dbPort = Number(dbUrl.port || 3306);
-if (process.env.MYSQL_DATA && !(await portOpen(dbPort))) {
-  console.log("Starting the database…");
-  startMysql(process.env.MYSQL_BIN, process.env.MYSQL_DATA);
-  await waitForPort(dbPort);
-}
-
-const { applySchema } = await import("./schema.mjs");
-await applySchema();
-const { handle } = await import("../api/_lib/router.mjs");
+// A dropped internet connection must not close the site.
+process.on("unhandledRejection", (e) => console.error("Problem reaching Firebase:", e?.message || e));
 
 const ROOT = join(import.meta.dirname, "..");
 const PORT = Number(process.env.PORT || 5620);
@@ -40,11 +31,30 @@ http.createServer(async (req, res) => {
     console.error(e);
     res.writeHead(500).end();
   }
-}).listen(PORT, "127.0.0.1", () => console.log(`\nASTITVA is running: http://localhost:${PORT}\nKeep this window open. Press Ctrl+C to stop.`))
+}).listen(PORT, "127.0.0.1", async () => {
+  console.log(`\nASTITVA is running: http://localhost:${PORT}\nKeep this window open. Press Ctrl+C to stop.\n`);
+  (await checkFirebase()).forEach(line => console.log(line));
+})
   .on("error", (e) => {
     console.error(e.code === "EADDRINUSE" ? `Something is already using port ${PORT}. ASTITVA may already be open at http://localhost:${PORT}` : e);
     process.exit(1);
   });
+
+// Says in plain words what's still missing.
+async function checkFirebase() {
+  try {
+    connect();
+    await col("users").limit(1).get();
+  } catch (e) {
+    return [`NOT CONNECTED TO FIREBASE: ${e.why || e.message}`, "The pages open, but nobody can log in. See README.md, section 2."];
+  }
+  const locked = await rulesLocked().catch(() => true);
+  return [
+    "Connected to Firebase.",
+    ...(locked ? [] : ["TO DO: the database is still open to browsers. Publish firestore.rules (README.md, section 2, step 2)."]),
+    ...(adminsSet ? [] : ["TO DO: nobody is an admin yet. Put your email after ADMIN_EMAILS= in the .env file, then start again."])
+  ];
+}
 
 async function api(req, res, url) {
   const chunks = [];

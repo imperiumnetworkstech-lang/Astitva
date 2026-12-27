@@ -2,8 +2,7 @@
 // Five pillars scored on Day 1 and again on Day 21, the screen week, and the 30-day plan.
 // Kept only in this browser (see js/reset-shared.js).
 import { toast } from "./main.js";
-import { DAYS } from "./reset-data.js";
-import { RESET_PILLARS as PILLARS, bandOf, ACTIVITIES, PLAN } from "./reset-assessment-data.js";
+import { DAYS, RESET_PILLARS as PILLARS, bandOf, ACTIVITIES, PLAN } from "./reset-data.js";
 import { KEYS, load, save, esc, copyText, resetTabs, pillarFlower } from "./reset-shared.js";
 
 const root = document.getElementById("resetRoot");

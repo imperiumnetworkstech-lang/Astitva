@@ -39,7 +39,8 @@ export async function copyText(text, button, box) {
 // Links between the three pages.
 export const resetTabs = (here) => `
   <nav class="rs-tabs" aria-label="The Digital Life Reset"><div class="container">
-    ${[["reset.html", "The 21 days"], ["reset-assessment.html", "Assessment"], ["blueprint.html", "My Blueprint"]]
+    <a href="challenge.html"><i class="bi bi-chevron-left" aria-hidden="true"></i> My course</a>
+    ${[["reset.html", "Digital Reset"], ["reset-assessment.html", "Assessment"], ["blueprint.html", "My Blueprint"]]
       .map(([href, label]) => `<a href="${href}" ${href === here ? 'aria-current="page"' : ""}>${label}</a>`).join("")}
   </div></nav>`;
 

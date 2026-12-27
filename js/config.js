@@ -1,6 +1,6 @@
 // ===================== Settings shared by the pages and the server =====================
-// Nothing secret belongs here: anyone can read this file. Keys and passwords go in .env on
-// your computer and in Vercel's Environment Variables (see README.md, section 2).
+// Nothing secret belongs here: anyone can read this file. The Firebase settings are in
+// js/firebase-config.js; keys go in .env on your computer and in Vercel's Environment Variables (see README.md, section 2).
 
 // ---- Links to replace before going live (README.md, section 4) ----
 export const ZOOM_JOIN_URL = "https://zoom.us/wc/join/YOUR_MEETING_ID"; // Zoom web-client join link
