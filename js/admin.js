@@ -1,10 +1,12 @@
 // ===================== Admin dashboard =====================
 import { PRICING } from "./config.js";
 import { call, friendlyError } from "./api.js";
-import { watchAuth, forgotPassword } from "./auth.js";
+import { forgotPassword } from "./auth.js";
+import { adminGate } from "./admin-login.js";
 import { liveStreak } from "./course-logic.js";
 import { toast, handleLogout } from "./main.js";
 import { LIFE_AREAS, JOURNEYS } from "./journeys-data.js";
+import { CHALLENGE } from "./program-data.js";
 import { parseVideo } from "./videos.js";
 import { videoHtml } from "./module-player.js";
 import { refreshCourses, courseList } from "./admin-courses.js";
@@ -62,15 +64,9 @@ window.addEventListener("hashchange", () => showSection(true));
 menu.addEventListener("click", () => openMenu(!side.classList.contains("open")));
 $("admShade").addEventListener("click", () => openMenu(false));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && side.classList.contains("open")) { openMenu(false); menu.focus(); } });
-$("admLogout").addEventListener("click", handleLogout);
+$("admLogout").addEventListener("click", () => handleLogout("admin.html"));
 
-watchAuth(async (user) => {
-  if (!user) { location.href = "login.html"; return; }
-  if (!user.access.admin) {
-    $("pageLoader").style.display = "none";
-    $("accessDenied").style.display = "block";
-    return;
-  }
+adminGate(async (user) => {
   $("admWho").textContent = user.displayName || user.email;
   $("setAccount").innerHTML = `<div class="adm-line"><div><strong>${escapeHtml(user.displayName || "Admin")}</strong><span>${escapeHtml(user.email)}</span></div><a class="btn btn-sm" href="profile.html">Edit my details</a></div>`;
   await loadAdmin();
@@ -90,12 +86,11 @@ const money = (amount, currency) => new Intl.NumberFormat("en-GB", { style: "cur
 // What needs doing, across every section.
 function renderHome() {
   if (!overview) return;
-  const days = JOURNEYS.reduce((n, j) => n + j.days.length, 0), drafts = courseList().filter(c => !c.published).length;
+  const drafts = courseList().filter(c => !c.published).length;
   const todo = [
     [waitingBookings(), "bookings", n => `${plural(n, "session request")} to confirm`],
     [waitingTestimonials(), "testimonials", n => `${plural(n, "testimonial")} you can publish`],
-    [drafts, "courses", n => `${plural(n, "course")} still a draft`],
-    [videosLoaded ? days - savedVideos.size : 0, "videos", n => `${plural(n, "journey day")} without a video`]
+    [drafts, "courses", n => `${plural(n, "course")} still a draft`]
   ].filter(([n]) => n > 0);
   $("homeTodo").innerHTML = todo.length
     ? todo.map(([n, go, text]) => `<a class="adm-line" href="#${go}"><strong>${text(n)}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a>`).join("")
@@ -115,7 +110,7 @@ function renderPayments(payments) {
   const totals = {};
   payments.filter(p => !p.isTest).forEach(p => { totals[p.currency] = (totals[p.currency] || 0) + p.amount; });
   const list = Object.entries(totals).map(([c, n]) => money(n, c)).join(" + ");
-  $("payTotal").innerHTML = list ? `Received so far: <strong>${list}</strong>. Refunds are made in Razorpay and don't show here.` : "Money received through Razorpay will show here.";
+  $("payTotal").innerHTML = list ? `Received so far: <strong>${list}</strong>. Refunds are made in Stripe and don't show here.` : "Money received through Stripe will show here.";
   const bought = (p) => p.kind === "journey" ? (JOURNEYS.find(j => j.slug === p.item) || { title: p.item }).title
     : p.kind === "challenge" ? PLAN_NAMES[p.item] || p.item : p.kind === "expert" ? "1:1 session with Murti" : p.courseTitle || "Deleted course";
   $("paymentsBody").innerHTML = payments.map(p => `
@@ -128,9 +123,9 @@ function renderPayments(payments) {
     </tr>`).join("") || `<tr><td colspan="5" class="adm-none">No payments yet.</td></tr>`;
 }
 function renderSettings(setup) {
-  const pay = { live: ["On", "Real payments are being taken."], test: ["Test mode", "Razorpay is connected with test keys, so no real money moves."], off: ["Off", "Nobody can pay with a real card until the Razorpay keys are added."] }[setup.razorpay];
+  const pay = { live: ["On", "Real payments are being taken."], test: ["Test mode", "Stripe is connected with a test key, so no real money moves."], off: ["Off", "Nobody can pay with a real card until the Stripe key is added."] }[setup.payments];
   const services = [
-    ["Payments (Razorpay)", ...pay],
+    ["Payments (Stripe)", ...pay],
     ["Database lock", setup.locked === false ? "To do" : "On", setup.locked === false ? "The database can still be reached from a browser, so someone could unlock paid courses. Publish the rules in Firebase now." : "Only this website's server can reach the database."],
     ["Accounts and emails (Firebase)", "On", "Firebase handles sign-in and sends the password and confirmation emails."]
   ];
@@ -362,15 +357,18 @@ const videoId = (journey, day) => `${journey}_${day}`;
 let savedVideos = new Map(); // videoId -> { journey, day, url, updatedAt }
 let videosLoaded = false;
 
-$("vdJourney").innerHTML = JOURNEYS.map(j => `<option value="${escapeHtml(j.slug)}">${escapeHtml(j.title)}</option>`).join("");
+// Where a video can go: the introduction to the 7-day journeys, and the days of each course. Not every day needs one.
+const VIDEO_PLACES = [{ slug: "7-days", title: "7 Days: introduction", days: [{ day: 1, theme: "Introduction video" }] }, ...JOURNEYS, { slug: "21-days", title: "21-Day Alignment Journey", days: CHALLENGE.map(d => ({ day: d.day, theme: d.title })) }];
+const placeName = (place, d) => place.slug === "7-days" ? d.theme : `Day ${d.day} — ${d.theme}`;
+$("vdJourney").innerHTML = VIDEO_PLACES.map(j => `<option value="${escapeHtml(j.slug)}">${escapeHtml(j.title)}</option>`).join("");
 
 const selectedVideo = () => savedVideos.get(videoId($("vdJourney").value, $("vdDay").value));
 
 function fillVideoDays() {
-  const j = JOURNEYS.find(x => x.slug === $("vdJourney").value);
-  const current = $("vdDay").value || "1";
-  $("vdDay").innerHTML = j.days.map(d => `<option value="${d.day}">Day ${d.day} — ${escapeHtml(d.theme)}${savedVideos.has(videoId(j.slug, d.day)) ? " ✓" : ""}</option>`).join("");
-  $("vdDay").value = current;
+  const j = VIDEO_PLACES.find(x => x.slug === $("vdJourney").value);
+  const current = $("vdDay").value;
+  $("vdDay").innerHTML = j.days.map(d => `<option value="${d.day}">${escapeHtml(placeName(j, d))}${savedVideos.has(videoId(j.slug, d.day)) ? " ✓" : ""}</option>`).join("");
+  $("vdDay").value = j.days.some(d => String(d.day) === current) ? current : "1";
 }
 // Show the link already saved for the chosen day, if there is one.
 function fillVideoLink() {
@@ -410,16 +408,16 @@ async function loadVideos() {
   fillVideoDays();
   if (!videosLoaded) { fillVideoLink(); videosLoaded = true; } else previewVideo();
 
-  const order = (v) => JOURNEYS.findIndex(j => j.slug === v.journey) * 100 + v.day;
+  const order = (v) => VIDEO_PLACES.findIndex(j => j.slug === v.journey) * 100 + v.day;
   body.innerHTML = list.length ? list.sort((a, b) => order(a) - order(b)).map(v => {
-    const j = JOURNEYS.find(x => x.slug === v.journey);
+    const j = VIDEO_PLACES.find(x => x.slug === v.journey);
     const d = j && j.days.find(x => x.day === v.day);
     const updated = toDate(v.updatedAt);
-    const name = `${j ? j.title : v.journey}, Day ${v.day}`;
+    const name = `${j ? j.title : v.journey}, ${d ? placeName(j, d) : `Day ${v.day}`}`;
     return `
       <tr>
         <td>${escapeHtml(j ? j.title : v.journey)}</td>
-        <td>Day ${escapeHtml(v.day)}${d ? ` — ${escapeHtml(d.theme)}` : ""}</td>
+        <td>${escapeHtml(d ? placeName(j, d) : `Day ${v.day}`)}</td>
         <td><a href="#" class="vd-open" data-id="${escapeHtml(v.id)}" target="_blank" rel="noopener">Open video</a></td>
         <td>${updated ? updated.toLocaleDateString("en-GB") : "—"}</td>
         <td style="white-space:nowrap;">
@@ -440,12 +438,12 @@ async function loadVideos() {
     $("vdUrl").select();
   }));
   body.querySelectorAll(".vd-remove").forEach(btn => btn.addEventListener("click", async () => {
-    if (!confirm("Remove this video from the lesson? The file stays in your Google Drive.")) return;
+    if (!confirm("Remove this video from the website? The file stays in your Google Drive.")) return;
     btn.disabled = true;
     try {
       const { journey, day } = savedVideos.get(btn.dataset.id);
       await call("admin.video.remove", { journey, day });
-      toast("Video removed from the lesson.", "success");
+      toast("Video removed from the website.", "success");
       await loadVideos();
       fillVideoLink();
     } catch (e) {
@@ -463,7 +461,7 @@ $("videoForm").addEventListener("submit", async (e) => {
   btn.disabled = true;
   try {
     await call("admin.video.save", { journey: $("vdJourney").value, day: Number($("vdDay").value), url: link });
-    toast("Saved — it now plays in that day's lesson.", "success");
+    toast($("vdJourney").value === "7-days" ? "Saved — it now introduces the 7-day journeys." : "Saved — it now plays in that day's lesson.", "success");
     await loadVideos();
   } catch (err) {
     toast(friendlyError(err), "error");

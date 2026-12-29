@@ -2,10 +2,10 @@
 import { col, get, list, newest, out, people, rulesLocked, transaction, batch } from "./firebase.mjs";
 import { fail, str, int, email as readEmail, link, picture } from "./util.mjs";
 import { bookingOut, courseContent, courseOut, foundingTaken, tastersTaken, journeyOf, purchaseId } from "./member.mjs";
-import { createLogin, isAdminEmail } from "./auth.mjs";
+import { createLogin, listAdmins } from "./auth.mjs";
+import { stripeMode } from "./pay.mjs";
 import { JOURNEYS } from "../../js/journeys-data.js";
 
-const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } = process.env;
 const STATUSES = ["pending_payment", "paid", "confirmed", "completed", "cancelled"];
 const courseId = (v) => /^[a-z0-9]{4,40}$/.test(v || "") ? v : fail(400, "bad_value");
 const recordId = (v) => /^[\w-]{1,200}$/.test(v || "") ? v : fail(400, "bad_value");
@@ -18,16 +18,17 @@ const byEmail = async (address) => (await list(col("users").where("email", "==",
 
 export const admin = {
   async "admin.overview"() {
-    const [members, bookings, testimonials, grants, paid, courses, founding, tasters, locked] = await Promise.all([
+    const [members, bookings, testimonials, grants, paid, courses, founding, tasters, locked, admins] = await Promise.all([
       col("users").select("email", "displayName", "createdAt", "streak", "journeys", "enrolled", "enrolledPlan", "challengeProgress").get(),
       list(col("bookings")), list(col("testimonials")), list(col("grants")),
       list(col("payments").where("status", "==", "paid")), list(col("courses").select("title")),
-      foundingTaken(), tastersTaken(), rulesLocked().catch(() => null)
+      foundingTaken(), tastersTaken(), rulesLocked().catch(() => null), listAdmins()
     ]);
+    const adminIds = new Set(admins.map(a => a.uid));
     const users = newest(members.docs.map(snap => {
       const u = out(snap), mine = Object.keys(u.journeys || {}).map(slug => journeyOf(u, slug)).filter(Boolean), days = Object.values(u.challengeProgress || {}).filter(d => d.completed);
       return {
-        id: u.id, displayName: u.displayName || "", email: u.email || "", role: isAdminEmail(u.email) ? "admin" : "member", createdAt: u.createdAt || snap.createTime.toDate().toISOString(),
+        id: u.id, displayName: u.displayName || "", email: u.email || "", role: adminIds.has(u.id) ? "admin" : "member", createdAt: u.createdAt || snap.createTime.toDate().toISOString(),
         streak: u.streak || { current: 0, best: 0, lastDay: null }, journeysOwned: mine.length, journeysDone: mine.filter(j => j.completed).length,
         plan: u.enrolled ? u.enrolledPlan || "standard" : null, challengeDays: days.length, finished21: !!u.challengeProgress?.[21]?.completed
       };
@@ -38,7 +39,7 @@ export const admin = {
       testimonials: newest(testimonials).map(t => ({ id: t.id, text: t.text, day: t.day, journeyTitle: t.journeyTitle || "", shareOk: !!t.shareOk, published: !!t.published, displayName: who[t.uid]?.displayName || t.name || "", email: who[t.uid]?.email || "" })),
       payments: paid.sort((a, b) => b.paidAt.localeCompare(a.paidAt)).map(p => ({ kind: p.kind, item: p.item, amount: p.amount, currency: p.currency, paymentId: p.paymentId, isTest: p.isTest, paidAt: p.paidAt, name: who[p.uid]?.displayName, email: who[p.uid]?.email, courseTitle: titles[p.item] })),
       foundingTaken: founding, tastersTaken: tasters,
-      setup: { razorpay: !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET ? "off" : RAZORPAY_KEY_ID.startsWith("rzp_test") ? "test" : "live", locked }
+      setup: { payments: stripeMode, locked }
     };
   },
 
@@ -69,15 +70,16 @@ export const admin = {
     return edit("testimonials", b.id, { published: on, publishedAt: on ? new Date() : null });
   },
 
-  // ---- 7-day journey videos ----
+  // ---- Videos: days of the 7-day journeys and of the 21 days ("21-days"), and "7-days", the introduction shown with every 7-day journey ----
   async "admin.videos"() { return { videos: await list(col("videos")) }; },
   async "admin.video.save"(ctx, b) {
-    const journey = JOURNEYS.some(j => j.slug === b.journey) ? b.journey : fail(400, "bad_value"), day = int(b.day, 1, 7);
+    const days = { "7-days": 1, "21-days": 21, ...Object.fromEntries(JOURNEYS.map(j => [j.slug, 7])) };
+    const journey = Object.hasOwn(days, b.journey) ? b.journey : fail(400, "bad_value"), day = int(b.day, 1, days[journey]);
     await col("videos").doc(`${journey}_${day}`).set({ journey, day, url: link(b.url), updatedAt: new Date() });
     return {};
   },
   async "admin.video.remove"(ctx, b) {
-    await col("videos").doc(recordId(`${str(b.journey, 64)}_${int(b.day, 1, 7)}`)).delete();
+    await col("videos").doc(recordId(`${str(b.journey, 64)}_${int(b.day, 1, 21)}`)).delete();
     return {};
   },
 

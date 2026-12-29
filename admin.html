@@ -20,10 +20,38 @@
 <body class="adm">
 <div class="page-loader" id="pageLoader" role="status" aria-label="Loading"><img class="loader-logo" src="asset/logo-mark.webp" alt=""><div class="loader-bar"></div></div>
 
-<main id="accessDenied" class="empty-state" style="display:none;">
-  <h1>Admins only</h1>
-  <p>This account isn't an admin.</p>
-  <a href="dashboard.html" class="btn">Go to My Learning</a>
+<main class="al" id="adminLogin" hidden>
+  <div class="al-brand">
+    <img src="asset/logo-mark.webp" alt="" width="96" height="96">
+    <p><strong>ASTITVA</strong><span>Admin</span></p>
+  </div>
+  <div class="al-panel"><div class="al-box">
+    <h1>Admin login</h1>
+    <div id="alError" class="form-error" role="alert"></div>
+    <div id="alOk" class="form-success" role="status"></div>
+
+    <form id="alForm" hidden>
+      <div class="form-group">
+        <label for="alEmail">Admin email</label>
+        <input type="email" id="alEmail" required autocomplete="username" inputmode="email">
+      </div>
+      <div class="form-group">
+        <label for="alPassword">Password</label>
+        <div class="pw-wrap"><input type="password" id="alPassword" required autocomplete="current-password"><button type="button" class="pw-toggle" id="alEye" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye"></i></button></div>
+      </div>
+      <button type="submit" class="btn btn-block btn-lg" id="alSubmit">Log in to admin</button>
+      <button type="button" class="al-link" id="alForgot">Forgot your password? Email me a link</button>
+      <div class="or-divider"><span>or</span></div>
+      <button type="button" class="btn btn-google btn-block btn-lg" id="alGoogle"><svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span class="btn-label">Continue with Google</span></button>
+    </form>
+
+    <div id="alDenied" hidden>
+      <p><b data-al-email></b> isn't an admin account, so it can't open the admin panel.</p>
+      <button type="button" class="btn btn-block btn-lg" data-al-switch>Use a different account</button>
+    </div>
+
+    <p class="al-back"><a href="index.html">Back to the website</a></p>
+  </div></div>
 </main>
 
 <div class="adm-shell" id="adminContent" style="display:none;">
@@ -32,7 +60,7 @@
     <nav class="adm-nav" aria-label="Admin">
       <a href="#overview" data-go="overview"><i class="bi bi-grid-1x2" aria-hidden="true"></i><span>Overview</span><b class="adm-count" id="count-overview" hidden></b></a>
       <a href="#courses" data-go="courses"><i class="bi bi-collection-play" aria-hidden="true"></i><span>Courses</span><b class="adm-count" id="count-courses" hidden></b></a>
-      <a href="#videos" data-go="videos"><i class="bi bi-camera-video" aria-hidden="true"></i><span>Journey videos</span><b class="adm-count" id="count-videos" hidden></b></a>
+      <a href="#videos" data-go="videos"><i class="bi bi-camera-video" aria-hidden="true"></i><span>Videos</span><b class="adm-count" id="count-videos" hidden></b></a>
       <a href="#members" data-go="members"><i class="bi bi-people" aria-hidden="true"></i><span>Members</span><b class="adm-count" id="count-members" hidden></b></a>
       <a href="#bookings" data-go="bookings"><i class="bi bi-calendar-check" aria-hidden="true"></i><span>1:1 sessions</span><b class="adm-count" id="count-bookings" hidden></b></a>
       <a href="#payments" data-go="payments"><i class="bi bi-credit-card" aria-hidden="true"></i><span>Payments</span><b class="adm-count" id="count-payments" hidden></b></a>
@@ -80,12 +108,12 @@
       </div>
     </section>
     <section class="adm-sec" id="sec-videos" hidden>
-      <p class="adm-lead">Videos for the 7-day journeys. Keep the video in Google Drive and paste its link here. It plays in that day's lesson straight away.</p>
+      <p class="adm-lead">Videos for the 7-day journeys and their introduction, and for the 21 days. Not every day needs one: a day without a video starts with its reading and activities. Keep the video in Google Drive and paste its link here. It plays on the website straight away.</p>
       <div class="card">
         <form id="videoForm">
           <div class="video-form-row">
-            <div class="form-group"><label for="vdJourney">Journey</label><select id="vdJourney"></select></div>
-            <div class="form-group"><label for="vdDay">Day</label><select id="vdDay"></select></div>
+            <div class="form-group"><label for="vdJourney">Where it plays</label><select id="vdJourney"></select></div>
+            <div class="form-group"><label for="vdDay">Which day</label><select id="vdDay"></select></div>
           </div>
           <div class="form-group">
             <label for="vdUrl">Video link</label>

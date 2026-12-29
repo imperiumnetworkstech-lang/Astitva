@@ -1,0 +1,17 @@
+{
+  // Runs the website's server quietly while this folder is open in VS Code, so Go Live is all you need.
+  // It stops when VS Code closes, and restarts by itself when .env or the server code changes.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ASTITVA server",
+      "type": "process",
+      "command": "node",
+      "args": ["--watch", "--env-file-if-exists=.env", "dev/start.mjs"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "never", "panel": "dedicated", "showReuseMessage": false },
+      "runOptions": { "runOn": "folderOpen", "instanceLimit": 1 }
+    }
+  ]
+}

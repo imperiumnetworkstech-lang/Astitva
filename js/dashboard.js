@@ -104,7 +104,7 @@ function renderHead() {
 function renderConfirmEmail() {
   if (userData.emailConfirmed) return;
   $("todayArea").insertAdjacentHTML("beforebegin", `
-    <div class="callout" id="confirmEmail" style="margin:18px 0;">
+    <div class="callout" id="confirmEmail">
       <p><strong>Confirm your email.</strong> We sent a link to ${escapeHtml(userData.email)}. Open it, then reload this page. Not there? Check your spam folder.</p>
       <button type="button" class="btn btn-sm" style="margin-top:10px;">Send it again</button>
     </div>`);
@@ -120,7 +120,7 @@ function renderToday(d) {
   let html = "";
   if (d.active && d.activeCs.currentState === "open") {
     const day = d.active.days[d.activeCs.current - 1];
-    html = todayCard(`${d.active.title} · Day ${d.activeCs.current} of 7`, day.theme, day.idea, `journey.html#${d.active.slug}`, `Start Day ${d.activeCs.current}`);
+    html = todayCard(`${d.active.title} · Day ${d.activeCs.current} of 7`, day.theme, day.question || "", `journey.html#${d.active.slug}`, `Start Day ${d.activeCs.current}`);
   } else if (d.enrolled && d.cs21 && d.cs21.currentState === "open") {
     const day = CHALLENGE[d.cs21.current - 1];
     html = todayCard(`21 Days · Day ${d.cs21.current} of 21`, day.title, day.focus, "challenge.html", `Start Day ${d.cs21.current}`);

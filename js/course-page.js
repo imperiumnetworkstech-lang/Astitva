@@ -117,7 +117,7 @@ async function buyCourse() {
   btn.disabled = true;
   buyMessage("");
   try {
-    const result = await buy("course", course.id, { label: course.title, me: user, onConfirming: () => { btn.textContent = "Confirming your payment…"; } });
+    const result = await buy("course", course.id, { label: course.title, onConfirming: () => { btn.textContent = "Confirming your payment…"; } });
     if (result === "paid") {
       toast("Payment received. Your course is open.", "success");
       await showCourse();

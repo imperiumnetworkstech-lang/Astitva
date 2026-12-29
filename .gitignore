@@ -9,3 +9,4 @@ Thumbs.db
 !.env.example
 *firebase-adminsdk*.json
 firebase-key.json
+.firebase-key.json

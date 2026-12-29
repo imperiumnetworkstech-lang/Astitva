@@ -1,5 +1,5 @@
 // ===================== Activity blocks =====================
-// Renders one "block" of a 7-day activity (js/activities-data.js) into an element.
+// Renders one "block" of a 7-day activity (api/_lib/activities.mjs) into an element.
 // The module player shows one block per screen inside its Activity step.
 //
 // ctx: { get(key), set(key, value), onCleanup(fn), keepAwake(), buzz() }

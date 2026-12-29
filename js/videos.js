@@ -1,6 +1,6 @@
 // ===================== Daily videos =====================
 // The video files stay in Google Drive; only the link is stored (the videos collection).
-// Links are added in admin.html -> Videos and played on that day's Watch step.
+// Links are added in admin.html -> Videos and played at the start of that day.
 import { call } from "./api.js";
 
 // Turns a pasted link into something the page can play, or null if we can't play it.
@@ -26,8 +26,13 @@ export function parseVideo(link) {
 
 export const videoId = (journey, day) => `${journey}_${day}`;
 
+// The introduction to the 7-day journeys, shown to everyone. "" if there isn't one.
+export async function loadIntroVideo() {
+  try { return (await call("home")).video || ""; } catch (e) { return ""; }
+}
+
 // One journey's saved links as { day: url }, for people who have the journey. Never blocks a
-// lesson: on any error the day just shows its "coming soon" placeholder.
+// lesson: on any error the day just starts without its video.
 export async function loadJourneyVideos(journey) {
   try {
     return (await call("journey.videos", { journey })).videos;

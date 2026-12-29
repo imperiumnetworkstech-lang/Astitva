@@ -3,7 +3,7 @@ import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { join, extname, normalize } from "node:path";
 import { connect, col, rulesLocked } from "../api/_lib/firebase.mjs";
-import { adminsSet } from "../api/_lib/auth.mjs";
+import { listAdmins, confirmEmails } from "../api/_lib/auth.mjs";
 import { handle } from "../api/_lib/router.mjs";
 
 // A dropped internet connection must not close the site.
@@ -32,7 +32,7 @@ http.createServer(async (req, res) => {
     res.writeHead(500).end();
   }
 }).listen(PORT, "127.0.0.1", async () => {
-  console.log(`\nASTITVA is running: http://localhost:${PORT}\nKeep this window open. Press Ctrl+C to stop.\n`);
+  console.log(`\nASTITVA is running: http://localhost:${PORT}\n`);
   (await checkFirebase()).forEach(line => console.log(line));
 })
   .on("error", (e) => {
@@ -48,11 +48,12 @@ async function checkFirebase() {
   } catch (e) {
     return [`NOT CONNECTED TO FIREBASE: ${e.why || e.message}`, "The pages open, but nobody can log in. See README.md, section 2."];
   }
-  const locked = await rulesLocked().catch(() => true);
+  const [locked, admins] = await Promise.all([rulesLocked().catch(() => true), listAdmins().catch(() => null)]);
   return [
     "Connected to Firebase.",
-    ...(locked ? [] : ["TO DO: the database is still open to browsers. Publish firestore.rules (README.md, section 2, step 2)."]),
-    ...(adminsSet ? [] : ["TO DO: nobody is an admin yet. Put your email after ADMIN_EMAILS= in the .env file, then start again."])
+    ...(locked ? [] : ["TO DO before going live: lock the database. Publish firestore.rules (README.md, section 2, step 4)."]),
+    ...(confirmEmails ? [] : ["TO DO before going live: turn email confirmation back on (README.md, section 2, step 3)."]),
+    ...(admins && !admins.length ? ["TO DO: nobody is an admin yet. Double-click make-admin.bat."] : [])
   ];
 }
 

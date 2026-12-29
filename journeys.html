@@ -51,6 +51,10 @@
 
 <main class="section">
   <div class="container">
+    <section class="intro-video" id="intro" hidden>
+      <h2>Watch this first</h2>
+      <div id="introVideo"></div>
+    </section>
     <div class="grid grid-2" id="areaGrid" style="gap:28px;"></div>
   </div>
 </main>
@@ -120,6 +124,15 @@
 <script type="module" src="js/main.js"></script>
 <script type="module">
   import { LIFE_AREAS, getJourneysByArea } from "./js/journeys-data.js";
+  import { loadIntroVideo } from "./js/videos.js";
+  import { videoHtml } from "./js/module-player.js";
+
+  // The introduction added in the admin panel. No video, no section.
+  loadIntroVideo().then(url => {
+    const html = videoHtml(url, "Introduction to the 7-day journeys");
+    document.getElementById("introVideo").innerHTML = html;
+    document.getElementById("intro").hidden = !html;
+  });
 
   function escapeHtml(str) {
     const d = document.createElement("div");

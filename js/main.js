@@ -91,11 +91,11 @@ function renderMobileAuthLinks(items) {
   });
 }
 
-export async function handleLogout() {
+export async function handleLogout(to) { // to: a page, or the click itself
   try { await logOut(); } catch (e) { toast("Couldn't log you out. Check your connection and try again.", "error"); return; }
   rememberSignedIn(false);
   toast("You've been logged out.");
-  setTimeout(() => location.href = "index.html", 600);
+  setTimeout(() => location.href = typeof to === "string" ? to : "index.html", 600);
 }
 
 function renderNavAuth(user) {

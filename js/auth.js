@@ -14,16 +14,27 @@ export async function refreshMe() {
   return current;
 }
 
-// Paid, but the tab closed before we could confirm it? Ask again, at most every few minutes.
+// Back from Stripe's page (?paid=order), or paid but the tab closed before we could confirm it?
+// Ask the server, which asks Stripe. Without a fresh return, at most every few minutes.
 async function settle(me) {
-  if (!me || !me.waitingOrders.length) return me;
+  const back = new URLSearchParams(location.search).get("paid");
+  if (!me || !(back || me.waitingOrders.length)) return me;
   let changed = false;
-  for (const orderId of me.waitingOrders) {
+  for (const orderId of new Set([...(back ? [back] : []), ...me.waitingOrders])) {
     try {
       const key = `astitva_checked_${orderId}`;
-      if (Date.now() - Number(sessionStorage.getItem(key)) < 3 * 6e4) continue;
+      if (orderId !== back && Date.now() - Number(sessionStorage.getItem(key)) < 3 * 6e4) continue;
       sessionStorage.setItem(key, Date.now());
-      changed = (await call("pay.confirm", { orderId })).paid || changed;
+      let { paid } = await call("pay.confirm", { orderId });
+      for (let i = 1; orderId === back && !paid && i < 4; i++) {
+        await new Promise(r => setTimeout(r, 1500 * i));
+        ({ paid } = await call("pay.confirm", { orderId }));
+      }
+      changed = paid || changed;
+      if (orderId === back) {
+        history.replaceState(null, "", location.pathname + location.hash); // a reload must not say it again
+        window.astitvaToast?.(paid ? "Payment received. Thank you!" : "Your payment is still being confirmed. Please don't pay again. Reload this page in a few minutes.", paid ? "success" : "error");
+      }
     } catch (e) { console.warn("Couldn't check a payment", e.code); }
   }
   return changed ? refreshMe() : me;
@@ -57,8 +68,10 @@ const startSession = async (person, extra = {}) => call("auth.session", { idToke
 export async function signUp(name, email, password) {
   const { fb, auth } = await firebase();
   const { user } = await fb.createUserWithEmailAndPassword(auth, email, password);
-  fb.sendEmailVerification(user).catch(e => console.warn("Couldn't send the confirmation email", e.code));
-  return startSession(user, { name, consent: true });
+  const answer = await startSession(user, { name, consent: true });
+  // Waits for the request to leave, because the page changes right after this.
+  if (!answer.confirmed) await fb.sendEmailVerification(user).catch(e => console.warn("Couldn't send the confirmation email", e.code));
+  return answer;
 }
 export async function logIn(email, password) {
   const { fb, auth } = await firebase();
@@ -121,7 +134,7 @@ export function ensureConsent(me) {
         <ul class="consent-list">
           <li><i class="bi bi-person-fill"></i><span><strong>Your account</strong> — name, email, photo (from Google if you used it).</span></li>
           <li><i class="bi bi-journal-text"></i><span><strong>Your progress</strong> — modules completed, streak, and the reflections you write.</span></li>
-          <li><i class="bi bi-credit-card-fill"></i><span><strong>Payments &amp; bookings</strong> — handled by Razorpay; we never see your card.</span></li>
+          <li><i class="bi bi-credit-card-fill"></i><span><strong>Payments &amp; bookings</strong> — handled by Stripe; we never see your card.</span></li>
         </ul>
         <p class="form-hint" style="margin-bottom:16px;">We never sell your data. You can download it or delete your account any time from your profile. Full details in our <a href="privacy.html" target="_blank" style="color:var(--terracotta);font-weight:700;">Privacy Notice</a>.</p>
         <label class="consent-check"><input type="checkbox" id="consentData"><span>I agree to ASTITVA using my data for the purposes above.</span></label>

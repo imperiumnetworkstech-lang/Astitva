@@ -7,9 +7,8 @@ import { toast } from "./main.js";
 import { getJourney, getArea, AREA_ASSESSMENTS, RECOMMENDATIONS, NOTICE_OPTIONS } from "./journeys-data.js";
 import { buy, WAITING_MESSAGE } from "./payment.js";
 import { courseState, liveStreak, dayKey, msUntilMidnight, JOURNEY_MODULES } from "./course-logic.js";
-import { mountPlayer, celebrationHtml } from "./module-player.js";
-import { loadJourneyVideos } from "./videos.js";
-import { getActivity } from "./activities-data.js";
+import { mountPlayer, celebrationHtml, videoHtml } from "./module-player.js";
+import { loadJourneyVideos, loadIntroVideo } from "./videos.js";
 import { affirmationStatus, recordAffirmations } from "./affirmations.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +16,7 @@ const $ = (id) => document.getElementById(id);
 let currentUser = null, userData = null, access = null;
 let journey = null, area = null;
 let videos = {}; // { day: link } added in admin.html -> Videos
+let activities = {}; // { day: activity }
 
 function escapeHtml(str) {
   const d = document.createElement("div");
@@ -58,11 +58,24 @@ watchAuth(async (user) => {
   userData = user;
   access = user.access;
   await ensureConsent(user);
-  videos = await loadJourneyVideos(journey.slug);
+  try {
+    if (getState() || access.admin) await loadLessons();
+  } catch (e) {
+    view(`<div class="empty-state"><h2>We couldn't open your journey</h2><p>${escapeHtml(friendlyError(e))}</p><a href="dashboard.html" class="btn">Back to My Learning</a></div>`);
+    $("pageLoader").style.display = "none";
+    return;
+  }
   render();
   $("pageLoader").style.display = "none";
 });
 
+// The lessons and videos. The server sends them only to people who have this journey.
+async function loadLessons() {
+  const [content, links] = await Promise.all([call("journey.content", { journey: journey.slug }), loadJourneyVideos(journey.slug)]);
+  activities = content.activities || {};
+  journey = { ...journey, ...content };
+  videos = links;
+}
 // Saves one step of this journey, then loads what the server now has.
 async function save(step, details = {}) {
   await call(`journey.${step}`, { journey: journey.slug, ...details });
@@ -115,12 +128,14 @@ function renderOverview(user) {
       `}
     </div>
 
+    <div id="introVideo"></div>
+
     <h2 class="section-label">What's inside</h2>
     <ol class="timeline">
       ${journey.days.map(d => `
         <li class="tl-item preview">
           <span class="tl-dot">${d.day}</span>
-          <div class="tl-body"><strong>${escapeHtml(d.theme)}</strong><span>${escapeHtml(d.question || d.idea)}</span></div>
+          <div class="tl-body"><strong>${escapeHtml(d.theme)}</strong><span>${escapeHtml(d.question || "")}</span></div>
         </li>`).join("")}
     </ol>
     ${journey.before ? `
@@ -128,13 +143,18 @@ function renderOverview(user) {
       ${journey.quote ? `<blockquote style="margin-top:14px;">${escapeHtml(journey.quote)}</blockquote>` : ""}
       <h2 class="section-label">Every day</h2>
       <ol class="day-flow">
-        ${[["bi-play-circle-fill", "Watch", "A short video for the day"], ["bi-chat-square-heart-fill", "Reflect", "Four honest questions"],
+        ${[["bi-play-circle-fill", "Begin", "The day's idea, with a video on some days"], ["bi-chat-square-heart-fill", "Reflect", "Four honest questions"],
            ["bi-wind", "Practise", "A guided practice — and what you noticed"], ["bi-stars", "Activities", "Hands-on exercises, one screen at a time"],
            ["bi-lightning-charge-fill", "Today's Action", "One real step, plus a 24-hour challenge"], ["bi-stars", "Affirm", "I AM — The Power Within"],
            ["bi-moon-stars-fill", "Evening Reflection", "Close the day honestly"]]
           .map(([ic, t, s]) => `<li><i class="bi ${ic}"></i><strong>${t}</strong><span>${s}</span></li>`).join("")}
       </ol>` : `<div class="callout" style="margin-top:24px;"><p>Each day: one idea, two honest questions, a short guided practice and one small action. A new module opens each day — so it fits into real life.</p></div>`}
   `);
+
+  loadIntroVideo().then(url => {
+    const html = videoHtml(url, "Introduction to the 7-day journeys");
+    if (html && $("introVideo")) $("introVideo").innerHTML = `<h2 class="section-label">Watch this first</h2>${html}`;
+  });
 
   if (!user) return;
   $("beginBtn").addEventListener("click", async () => {
@@ -143,13 +163,13 @@ function renderOverview(user) {
     try {
       if (free) await save("claim");
       else {
-        const result = await buy("journey", journey.slug, { label: `${journey.title} — 7-Day Journey`, me: currentUser, onConfirming: () => { btn.textContent = "Confirming your payment…"; } });
+        const result = await buy("journey", journey.slug, { label: `${journey.title} — 7-Day Journey`, onConfirming: () => { btn.textContent = "Confirming your payment…"; } });
         if (result === "closed") { btn.disabled = false; return; }
         if (result === "waiting") { btn.textContent = "Payment not confirmed yet"; toast(WAITING_MESSAGE, "error"); return; }
         toast("Payment received — let's begin.", "success");
         userData = currentUser = await refreshMe();
       }
-      videos = await loadJourneyVideos(journey.slug);
+      await loadLessons();
       renderAssessment("pre");
     } catch (e) {
       toast(friendlyError(e), "error");
@@ -300,9 +320,9 @@ function renderReview(n, entry) {
 
 function startModule(n) {
   const d = journey.days[n - 1];
-  // Each life area has one activity per day (js/activities-data.js).
-  const activity = getActivity(journey.area, n);
-  const prevActivity = n > 1 ? getActivity(journey.area, n - 1) : null;
+  // Each life area has one activity per day (api/_lib/activities.mjs).
+  const activity = activities[n] || null;
+  const prevActivity = n > 1 ? activities[n - 1] : null;
   $("journeyContainer").innerHTML = `<div id="playerRoot"></div>`;
   window.scrollTo({ top: 0 });
   mountPlayer($("playerRoot"), {

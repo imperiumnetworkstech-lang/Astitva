@@ -252,7 +252,7 @@ async function payForBooking(booking) {
   try {
     const result = await buy("expert", booking.id, {
       label: `1:1 Session with Murti — ${formatDate(booking.preferredDate)} at ${timeLabel(booking.preferredTime)}`,
-      me: currentUser, onConfirming: () => { btn.textContent = "Confirming your payment…"; }
+      onConfirming: () => { btn.textContent = "Confirming your payment…"; }
     });
     if (result === "waiting") { btn.textContent = "Payment not confirmed yet"; $("cancelBookingBtn").remove(); toast(WAITING_MESSAGE, "error"); return; }
     if (result === "paid") {

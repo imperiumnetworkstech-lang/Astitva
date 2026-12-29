@@ -15,6 +15,7 @@ const SHARE = {
   text: "You've reached the end of seven days. Before your closing reflection, put this week into your own words."
 };
 
+// Only sent to people who paid (journey.content in member.mjs). Never put this text in js/, which anyone can read.
 export const ACTIVITIES = {
   // ======================================================================
   self: {
@@ -482,7 +483,3 @@ export const ACTIVITIES = {
     }
   }
 };
-
-export function getActivity(area, day) {
-  return (ACTIVITIES[area] && ACTIVITIES[area][day]) || null;
-}

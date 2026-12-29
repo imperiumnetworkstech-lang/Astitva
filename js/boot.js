@@ -13,6 +13,25 @@
     });
   }
 
+  // VS Code's Go Live shows the pages but has no server, so nobody can log in there. Move to the
+  // real site (started by .vscode/tasks.json); until it's up, say so and keep trying.
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /^55\d\d$/.test(location.port)) {
+    var note, tries = 0;
+    (function look() {
+      fetch("http://localhost:5620/asset/favicon.png", { mode: "no-cors" }).then(function () {
+        location.replace("http://localhost:5620" + location.pathname + location.search + location.hash);
+      }, function () {
+        if (!note && document.body && ++tries > 2) {
+          note = document.createElement("div");
+          note.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;background:#C0485A;color:#fff;padding:14px 20px;font-family:sans-serif;font-size:14px;text-align:center;line-height:1.5;";
+          note.innerHTML = "ASTITVA's server isn't running yet. Close VS Code and open this project folder again; this page will continue by itself.";
+          document.body.prepend(note);
+        }
+        setTimeout(look, 1000);
+      });
+    })();
+  }
+
   function loaderMessage(text) {
     var loader = document.getElementById("pageLoader");
     if (!loader || loader.style.display === "none") return;

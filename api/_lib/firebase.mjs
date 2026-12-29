@@ -16,7 +16,8 @@ function privateKey() {
   let text = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (!text && !process.env.VERCEL) {
     const folder = join(import.meta.dirname, "..", "..");
-    const file = readdirSync(folder).find(f => /firebase-adminsdk.*\.json$/i.test(f) || f === "firebase-key.json");
+    // ".firebase-key.json" comes first: its dot keeps VS Code's Go Live from sharing it.
+    const names = readdirSync(folder), file = [".firebase-key.json", "firebase-key.json"].find(f => names.includes(f)) || names.find(f => /firebase-adminsdk.*\.json$/i.test(f));
     if (file) text = readFileSync(join(folder, file), "utf8");
   }
   if (!text) throw Object.assign(new ApiError(503, "not_connected"), { why: "The Firebase private key file is missing." });

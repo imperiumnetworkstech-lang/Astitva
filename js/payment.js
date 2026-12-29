@@ -1,43 +1,28 @@
 // ===================== Paying =====================
-// The server sets the price, creates the Razorpay order and checks the money arrived before
-// anything opens (api/_lib/pay.mjs). On your own computer, without Razorpay keys, it shows a
+// The server sets the price, opens a Stripe checkout and checks the money arrived before
+// anything opens (api/_lib/pay.mjs). On your own computer, without a Stripe key, it shows a
 // clearly-labelled "simulate" window instead; the live site never does.
 import { call } from "./api.js";
 
-let scriptPromise = null;
-function loadRazorpayScript() {
-  if (window.Razorpay) return Promise.resolve();
-  return scriptPromise ||= new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://checkout.razorpay.com/v1/checkout.js";
-    s.onload = resolve;
-    s.onerror = () => { scriptPromise = null; reject(new Error("Could not load Razorpay checkout script.")); };
-    document.head.appendChild(s);
-  });
-}
+// Coming back from Stripe with the Back button shows the old page, its button still greyed out.
+let leaving = false;
+addEventListener("pageshow", (e) => { if (e.persisted && leaving) location.reload(); });
 
 /**
  * Buy one thing. kind: "journey" | "challenge" | "expert" | "course"; item says which one.
  * Resolves "paid", "closed" (they shut the window) or "waiting" (the money has gone through
  * but isn't confirmed yet, so never invite a second payment). Throws if it couldn't start.
+ * A real payment leaves for Stripe's own page; js/auth.js finishes it when they come back.
  */
-export async function buy(kind, item, { label, me, onConfirming }) {
-  const order = await call("pay.start", { kind, item });
+export async function buy(kind, item, { label, onConfirming }) {
+  const order = await call("pay.start", { kind, item, page: location.pathname + location.hash });
   if (order.owned) return "paid";
-  if (order.pretend) {
-    if (!await pretendToPay(label, order)) return "closed";
-  } else {
-    await loadRazorpayScript();
-    const paid = await new Promise((resolve) => {
-      new window.Razorpay({
-        key: order.key, order_id: order.orderId, amount: order.amount, currency: order.currency, name: "ASTITVA", description: label,
-        prefill: { email: me.email, name: me.displayName }, theme: { color: "#0F6B6F" },
-        handler: () => resolve(true),
-        modal: { ondismiss: () => resolve(false) }
-      }).open();
-    });
-    if (!paid) return "closed";
+  if (!order.pretend) {
+    leaving = true;
+    location.assign(order.url);
+    return new Promise(() => {}); // this page is closing
   }
+  if (!await pretendToPay(label, order)) return "closed";
   if (onConfirming) onConfirming();
   for (let i = 0; i < 4; i++) {
     try { if ((await call("pay.confirm", { orderId: order.orderId })).paid) return "paid"; } catch (e) { console.warn(e); }

@@ -17,33 +17,40 @@ after the previous one is done. Completing a module keeps a **daily streak**, sh
 Learning and the profile. Optional 1:1 sessions with Murti over embedded Zoom.
 
 Built with plain HTML/CSS/JS, a small Node.js server (`api/`) and **Firebase** (accounts, emails
-and database). Razorpay for payments.
+and database). Stripe for payments.
 
 ## 1. Run it on your computer
 
-Do section 2 once. Then double-click **`start-astitva.bat`**. It opens `http://localhost:5620`. Keep its
-window open while you use the site: it also says if a Firebase step is still missing. (Or run `npm start`.)
-It needs [Node.js](https://nodejs.org) 22+.
+Do section 2 once. Then open this folder in VS Code and press **Go Live**. VS Code runs the server quietly in
+the background (`.vscode/tasks.json`), and Go Live moves to the real site at `http://localhost:5620`. The first time,
+VS Code asks to allow automatic tasks: click **Allow**. It restarts by itself when `.env` changes, and stops
+when VS Code closes. It needs [Node.js](https://nodejs.org) 22+.
 
-VS Code's **Go Live** can show the pages but not log anyone in, because it can't run the server.
+Without VS Code: double-click `start-astitva.bat`, and `stop-astitva.bat` to stop. `astitva.log` says if a
+Firebase step is still missing.
 
 ## 2. Firebase
 
-Everything is in the project `astitva-f4ace` at https://console.firebase.google.com.
+Everything is in the project `astitva-2d979` at https://console.firebase.google.com.
 
 **Step 1: the private key.** Project settings (the gear) → **Service accounts** → **Generate new private
-key**. Move the downloaded file (`astitva-f4ace-firebase-adminsdk-….json`) into this folder. Don't
-rename or open it. It gives full control of the database: never share, send or upload it.
+key**. Move the downloaded file (`astitva-2d979-firebase-adminsdk-….json`) into this folder and
+rename it to `.firebase-key.json` (with the dot, so VS Code's Go Live can't share it). It gives full control of the database: never share, send or upload it.
 
-**Step 2: lock the database.** Firestore Database → **Rules** → replace everything with the contents of
+**Step 2: sign-in.** Authentication → **Sign-in method**: **Email/Password** and **Google** both on.
+
+**Step 3: who is admin.** Double-click `make-admin.bat`, type the email and a password. It creates the account if
+needed and gives it the role `admin`. No restart needed. Log in at http://localhost:5620/admin. Run it again for a
+new password or a different admin. It works for the live site too, because both use the same Firebase project.
+
+Email confirmation is **off** for now. Before going live, set `REQUIRE_EMAIL_CONFIRMATION=1` in `.env` and in
+Vercel. Without it, whoever signs up first with the email of someone you gave free access gets that access.
+
+**Step 4: lock the database.** Firestore Database → **Rules** → replace everything with the contents of
 [firestore.rules](firestore.rules) → **Publish**. The old rules let a member change their own record,
-including what they've paid for. The old version of the site stops working once these are published.
-
-**Step 3: sign-in.** Authentication → **Sign-in method**: **Email/Password** and **Google** both on.
-
-**Step 4: who is admin.** In `.env`, put the email after `ADMIN_EMAILS=` (commas between several). Restart
-the site, then sign up or log in with that email. It must be confirmed first: Google does that by
-itself; with a password, open the link in the email.
+including what they've paid for. The old version of the site (the one that talks to the database from the
+browser) stops working once these are published, so do this right after the new version is live, and before
+taking real payments.
 
 `js/firebase-config.js` holds the project's public settings (already filled in). Change it only if you
 move to a different Firebase project: Project settings → General → Your apps → Config.
@@ -67,19 +74,20 @@ They call `/api`, and `api/_lib/router.mjs` decides who may do what: anyone, sig
 ### Settings
 
 These go in `.env` on your computer and in Vercel → Settings → **Environment Variables** for the live
-site: `ADMIN_EMAILS`, `FIREBASE_SERVICE_ACCOUNT` (Vercel only), `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`.
+site: `FIREBASE_SERVICE_ACCOUNT` (Vercel only), `STRIPE_SECRET_KEY`.
 [.env.example](.env.example) explains each one.
 
-## 3. Razorpay
+## 3. Stripe
 
-Add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` (Razorpay → Account & Settings → API Keys). Start
-with Test Mode keys and make one test purchase before switching to live keys. To charge in £,
-Razorpay needs **International Payments** switched on.
+1. In Stripe → **Developers → API keys**, copy the **Secret key**. With test mode (a sandbox) on it starts `sk_test_`.
+2. Paste it in `.env` after `STRIPE_SECRET_KEY=`, save, and start the site again.
+3. Make one practice purchase with Stripe's test card `4242 4242 4242 4242`, any future date and any CVC.
+4. For real money, put the `sk_live_` key in Vercel (section 9). Never share it or commit it.
 
-Everything sold goes through `api/_lib/pay.mjs`: the server sets the price, creates the order and
-asks Razorpay whether the money arrived before opening anything. Without keys, your own computer
-shows a "Simulate Successful Payment" button (`ALLOW_TEST_PAYMENTS=1`). That never works on Vercel;
-there, buying says online payment isn't switched on yet.
+Everything sold goes through `api/_lib/pay.mjs`: the server sets the price, opens Stripe's own payment
+page, and asks Stripe whether the money arrived before opening anything. Prices are in £. Without a key,
+your own computer shows a "Simulate Successful Payment" button (`ALLOW_TEST_PAYMENTS=1`). That never
+works on Vercel; there, buying says online payment isn't switched on yet.
 
 ## 4. Add your Zoom link
 
@@ -96,9 +104,9 @@ their 1:1 session.
 
 ## 5. Admin access
 
-Anyone whose confirmed email is in `ADMIN_EMAILS` (section 2, step 4) gets:
+Anyone with the role `admin` (section 2, step 3) gets:
 - every module of both courses open immediately, no payment needed (for previewing)
-- the admin panel at `/admin` (`admin.html`), which opens by itself when an admin logs in. Its sidebar has courses, journey videos, members, 1:1 sessions, payments, free access, testimonials and settings
+- the admin panel at `/admin` (`admin.html`), which opens by itself when an admin logs in. Its sidebar has courses, videos, members, 1:1 sessions, payments, free access, testimonials and settings
 
 ### Courses
 
@@ -108,16 +116,16 @@ lessons. Each lesson has a video link and the tasks to do after watching ("do it
 
 What stops people opening a course they haven't bought:
 - The server leaves the video links and tasks out unless `purchases` has an active record.
-- Only an admin, or `pay.mjs` after Razorpay confirms the money, can write that record.
+- Only an admin, or `pay.mjs` after Stripe confirms the money, can write that record.
 - A buyer could still pass on a Google Drive link once they have it. Drive can't prevent that.
 
 You can also give a member a course for free, or remove access, under **Who has access**.
-Removing access doesn't refund the payment; do that in Razorpay.
+Removing access doesn't refund the payment; do that in Stripe.
 
 ### Daily videos
 
 Video files stay in **Google Drive** (free); only the link is saved, in the
-`videos` collection. In the admin panel → **Journey videos**, pick the journey and day, paste the link, check the
+`videos` collection. In the admin panel → **Videos**, pick where it plays (the 7-day introduction, a 7-day journey or the 21 days) and the day, paste the link, check the
 preview plays, and save.
 
 - Share each video in Drive as **Anyone with the link**, or members will see a "request access" page.
@@ -218,8 +226,6 @@ dev/start.mjs           For your computer only: runs the site
 js/api.js               How pages call the server, and the messages for each error
 js/videos.js            Daily video links, and which links can be played
 js/affirmations.js      I AM – The Power Within: My Learning card, the Affirm step in 7-day modules, full-screen view
-js/activities-data.js   The 7-day activities: one per life area per day (Self, Relationships,
-                        Purpose, Living), shown as the module's Activity step
 js/activity.js          Draws each activity part (circles, choices, now-vs-want tables,
                         tear-it-up page, thought detective, gratitude chest, …)
 js/course-logic.js      Shared rules: one module a day, streaks, unlock order, free-access grants
@@ -238,22 +244,24 @@ asset/                 Logo (Astitva logo.jpeg is the original; logo-mark/logo-f
 css/styles.css          All styling. There is one button, `.btn` (sizes: -sm, -lg, -block); see "The ASTITVA
                        button". `.btn-ghost` is a plain text link for Back/Cancel, not a second button.
 js/config.js            Prices, Zoom and Calendly links (nothing secret)
-js/journals-data.js    The four 7-day journeys, from the journals
-js/journeys-data.js    Life areas, check-ins, recommendations, and the retired 17-journey catalogue
-js/program-data.js     The 21-day course content (FREE_RESET is unused legacy content)
-js/payment.js           Buying anything: Razorpay, or the test window on your computer
+js/journeys-data.js    What visitors see of the 7-day journeys: titles and questions; also life areas and check-ins
+js/program-data.js     What visitors see of the 21 days: titles only
+api/_lib/journals.mjs, activities.mjs, challenge-days.mjs, reset-days.mjs   The paid lessons. The server sends
+                       them only to people who have the course, so never move this text into js/
+js/payment.js           Buying anything: Stripe, or the test window on your computer
 vercel.json              Zero-config static hosting settings for Vercel
 ```
 
 ## 9. Going live
 
-1. In Vercel → your project → Settings → **Environment Variables**, add `ADMIN_EMAILS`,
-   `FIREBASE_SERVICE_ACCOUNT` (open the key file in Notepad, copy everything, paste) and the two Razorpay keys.
+1. In Vercel → your project → Settings → **Environment Variables**, add
+   `FIREBASE_SERVICE_ACCOUNT` (open the key file in Notepad, copy everything, paste) and `STRIPE_SECRET_KEY`.
 2. Push to GitHub; Vercel deploys by itself (Framework Preset: **Other**, no build command). If you change a
    setting later, redeploy.
 3. In Firebase → Authentication → Settings → **Authorized domains**, add the live address.
-   `murtiwebsite.vercel.app` and `localhost` are already there.
-4. Make the GitHub repository **private**: it contains the paid course text.
+   `localhost` is already there; `murtiwebsite.vercel.app` is not, and Google login needs it.
+4. Publish the database rules (section 2, step 4).
+5. Make the GitHub repository **private**: it contains the paid course text.
 
 Vercel's free Hobby plan is for non-commercial use only. Move to Pro before taking real payments.
 Firebase's free plan allows about 50,000 reads and 20,000 writes a day.

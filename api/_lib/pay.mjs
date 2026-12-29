@@ -1,40 +1,65 @@
 // Payments for everything sold. The price always comes from here, never from the browser,
-// and nothing opens until Razorpay itself says the money arrived.
-import { col, get, out, transaction, changes } from "./firebase.mjs";
+// and nothing opens until Stripe itself says the money arrived.
+import { col, get, list, out, transaction, changes } from "./firebase.mjs";
 import { fail, newId, str } from "./util.mjs";
 import { accessOf, challengeIsOpen, foundingTaken, journeyOf, purchaseId } from "./member.mjs";
 import { PRICING } from "../../js/config.js";
 import { JOURNEYS } from "../../js/journeys-data.js";
 
-const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } = process.env;
-const live = !!(RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET);
+const KEY = (process.env.STRIPE_SECRET_KEY || "").trim();
+export const stripeMode = /^(sk|rk)_live_/.test(KEY) ? "live" : /^(sk|rk)_test_/.test(KEY) ? "test" : "off";
+const live = stripeMode !== "off";
 // Pretend payments are for your own computer only, whatever the settings say.
 const pretend = !live && process.env.ALLOW_TEST_PAYMENTS === "1" && !process.env.VERCEL;
 
-async function razorpay(path, body) {
-  const res = await fetch(`https://api.razorpay.com/v1/${path}`, {
+async function stripe(path, body) {
+  const res = await fetch(`https://api.stripe.com/v1/${path}`, {
     method: body ? "POST" : "GET",
-    headers: { authorization: `Basic ${Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString("base64")}`, "content-type": "application/json" },
-    body: body && JSON.stringify(body)
+    headers: { authorization: `Bearer ${KEY}`, "stripe-version": "2024-06-20" },
+    body: body && new URLSearchParams(body)
   });
-  if (!res.ok) throw new Error(`Razorpay ${path}: ${res.status} ${await res.text()}`);
+  if (!res.ok) throw Object.assign(new Error(`Stripe ${path}: ${res.status} ${await res.text()}`), { status: res.status });
   return res.json();
+}
+const openCheckout = (id) => stripe(`checkout/sessions/${id}`);
+// Records it if Stripe says this order's money arrived.
+async function settle(order, session) {
+  if (session.client_reference_id !== order.id || session.payment_status !== "paid") return false;
+  await complete(order.id, session.payment_intent);
+  return true;
+}
+// Someone starting again may have an earlier checkout still open in another tab. If that one was
+// paid, it counts; if not, it's closed, so the same thing can't be paid for twice.
+async function closeEarlier(user, kind, item) {
+  const waiting = await list(col("payments").where("uid", "==", user.id).where("status", "==", "created"));
+  for (const order of waiting.filter(p => p.sessionId && p.kind === kind && (kind === "challenge" || p.item === item))) {
+    let session = await openCheckout(order.sessionId).catch(e => {
+      if (e.status === 404) return { status: "expired" }; // made with another key, e.g. before going live
+      throw e;
+    });
+    if (session.status === "open") {
+      session = await stripe(`checkout/sessions/${order.sessionId}/expire`, {}).catch(() => openCheckout(order.sessionId)); // paid this very second?
+    }
+    if (await settle(order, session)) return true;
+    if (session.status === "expired") await col("payments").doc(order.id).update({ status: "expired" });
+  }
+  return false;
 }
 
 // What this costs this person now, or null if they already have it.
 async function priceOf(user, kind, item) {
-  const gbp = (amount) => ({ amount, currency: "GBP" });
+  const gbp = (amount, name) => ({ amount, currency: "GBP", name });
   if (kind === "journey") {
-    if (!JOURNEYS.some(j => j.slug === item)) fail(404, "not_for_sale");
-    return journeyOf(user.data, item) ? null : gbp(PRICING.journey.amount);
+    const j = JOURNEYS.find(x => x.slug === item) || fail(404, "not_for_sale");
+    return journeyOf(user.data, item) ? null : gbp(PRICING.journey.amount, `${j.title}: 7-Day Journey`);
   }
   if (kind === "challenge") {
     if (user.data.enrolled) return null;
     if (!challengeIsOpen(user, await accessOf(user))) fail(403, "not_open_yet");
-    if (item === "standard") return gbp(PRICING.standard.amount);
+    if (item === "standard") return gbp(PRICING.standard.amount, "21-Day Alignment Journey");
     if (item !== "founding") fail(404, "not_for_sale");
     if (await foundingTaken() >= PRICING.founding.seatsTotal) fail(409, "seats_gone");
-    return gbp(PRICING.founding.amount);
+    return gbp(PRICING.founding.amount, "21-Day Alignment Journey (founding price)");
   }
   if (!/^[\w-]{1,64}$/.test(item)) fail(404, "not_for_sale");
   if (kind === "expert") {
@@ -42,12 +67,12 @@ async function priceOf(user, kind, item) {
     if (b?.uid !== user.id) fail(404, "not_for_sale");
     if (b.paid) return null;
     if (b.status !== "pending_payment") fail(404, "not_for_sale");
-    return gbp(PRICING.expertSession.amount);
+    return gbp(PRICING.expertSession.amount, PRICING.expertSession.label);
   }
   if (kind === "course") {
     if ((await get("purchases", purchaseId(user.id, item)))?.active) return null;
     const c = await get("courses", item);
-    return c?.published && c.price > 0 ? { amount: c.price, currency: c.currency } : fail(404, "not_for_sale");
+    return c?.published && c.price > 0 ? { amount: c.price, currency: c.currency, name: c.title } : fail(404, "not_for_sale");
   }
   fail(400, "bad_value");
 }
@@ -79,11 +104,22 @@ export const member = {
     const price = await priceOf(user, kind, item);
     if (!price) return { owned: true };
     if (!live && !pretend) fail(503, "payments_off");
-    const orderId = live
-      ? (await razorpay("orders", { amount: Math.round(price.amount * 100), currency: price.currency, notes: { user: user.id, kind, item } })).id
-      : `test_${newId()}`;
-    await col("payments").doc(orderId).create({ uid: user.id, kind, item, amount: price.amount, currency: price.currency, status: "created", isTest: pretend || (RAZORPAY_KEY_ID || "").startsWith("rzp_test"), createdAt: new Date() });
-    return { orderId, amount: Math.round(price.amount * 100), currency: price.currency, key: live ? RAZORPAY_KEY_ID : null, pretend };
+    const amount = Math.round(price.amount * 100), orderId = `${live ? "order" : "test"}_${newId()}`;
+    let session = {};
+    if (live) {
+      if (await closeEarlier(user, kind, item)) return { owned: true };
+      // Where Stripe sends them back to: the page they were on, always on this website.
+      const page = /^\/[\w-]+\.html(#[\w-]*)?$/.test(b.page) ? b.page : "/dashboard.html", [path, hash] = page.split("#");
+      session = await stripe("checkout/sessions", {
+        mode: "payment", "payment_method_types[0]": "card", client_reference_id: orderId, customer_email: user.email,
+        "line_items[0][quantity]": 1, "line_items[0][price_data][currency]": price.currency.toLowerCase(),
+        "line_items[0][price_data][unit_amount]": amount, "line_items[0][price_data][product_data][name]": price.name,
+        success_url: `${ctx.site}${path}?paid=${orderId}${hash ? `#${hash}` : ""}`, cancel_url: `${ctx.site}${page}`,
+        expires_at: Math.floor(Date.now() / 1000) + 35 * 60
+      });
+    }
+    await col("payments").doc(orderId).create({ uid: user.id, kind, item, amount: price.amount, currency: price.currency, status: "created", ...(live ? { sessionId: session.id } : {}), isTest: stripeMode !== "live", createdAt: new Date() });
+    return { orderId, amount, currency: price.currency, url: session.url || null, pretend };
   },
 
   // Safe to call again: pages repeat it if someone closed the tab right after paying.
@@ -97,14 +133,6 @@ export const member = {
       return { paid: true };
     }
     if (!live) fail(503, "payments_off");
-    const { items } = await razorpay(`orders/${p.id}/payments`);
-    let payment = items.find(x => x.status === "captured");
-    if (!payment) {
-      const held = items.find(x => x.status === "authorized");
-      if (held) payment = await razorpay(`payments/${held.id}/capture`, { amount: held.amount, currency: held.currency });
-    }
-    if (!payment || payment.status !== "captured") return { paid: false };
-    await complete(p.id, payment.id);
-    return { paid: true };
+    return { paid: !!p.sessionId && await settle(p, await openCheckout(p.sessionId)) };
   }
 };

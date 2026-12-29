@@ -5,9 +5,15 @@ import { fail, str } from "./util.mjs";
 import { CONSENT_VERSION } from "../../js/config.js";
 
 const COOKIE = "astitva_session", DAYS = 14; // 14 is the longest Firebase allows; js/auth.js renews it
-const ADMINS = (process.env.ADMIN_EMAILS || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
-export const isAdminEmail = (email) => ADMINS.includes((email || "").toLowerCase());
-export const adminsSet = ADMINS.length > 0;
+
+// Admins have the role "admin" on their Firebase account (make-admin.bat sets it). Only this server can change it.
+const isAdmin = (account) => account.customClaims?.role === "admin";
+export const listAdmins = async () => (await auth().listUsers(1000)).users.filter(isAdmin).map(a => ({ uid: a.uid, email: a.email || "" }));
+export const setAdmin = (uid, on) => auth().setCustomUserClaims(uid, on ? { role: "admin" } : null);
+
+// Confirming emails is switched off for now, at the owner's request. Switch it on before opening to the
+// public: without it, whoever signs up first with a gifted member's email gets their free access.
+export const confirmEmails = process.env.REQUIRE_EMAIL_CONFIRMATION === "1";
 
 function setCookie(ctx, value, seconds) {
   ctx.cookie = `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${ctx.secure ? "; Secure" : ""}`;
@@ -34,13 +40,13 @@ async function load(uid, signedInAt, name) {
   if (account.tokensValidAfterTime && Date.parse(account.tokensValidAfterTime) > signedInAt * 1000) return null;
   let snap = first;
   if (!snap.exists) { await addRecord(account, name); snap = await ref.get(); }
+  const verified = account.emailVerified || !confirmEmails;
   const email = account.email.toLowerCase(), has = (id) => account.providerData.some(p => p.providerId === id);
   if (snap.get("email") !== email) await ref.update({ email });
   return {
-    ref, data: out(snap), id: uid, email, verified: account.emailVerified,
+    ref, data: out(snap), id: uid, email, verified,
     google: has("google.com") && !has("password"),
-    // The address must be confirmed, or anyone could sign up with an admin's email.
-    admin: account.emailVerified && isAdminEmail(email)
+    admin: isAdmin(account)
   };
 }
 
@@ -62,7 +68,7 @@ export const open = {
     const user = await load(pass.uid, pass.auth_time, b.name) || fail(401, "signed_out");
     if (b.consent === true) await saveConsent(user, "signup-form");
     setCookie(ctx, await auth().createSessionCookie(token, { expiresIn: DAYS * 864e5 }), DAYS * 86400);
-    return { admin: user.admin };
+    return { admin: user.admin, confirmed: user.verified };
   },
   async "auth.logout"(ctx) {
     endSession(ctx);

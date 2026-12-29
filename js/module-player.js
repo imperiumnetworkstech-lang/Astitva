@@ -1,10 +1,10 @@
 // ===================== Module player =====================
 // One module = one day. Shown one step per screen (comfortable on a phone):
 //   Understand -> Reflect -> Practise (guided tool) -> Activity -> Act -> Affirm -> Notice -> complete.
-// 7-day journal days (js/journals-data.js) swap the ends of that flow:
-//   Watch (video) -> Reflect -> Practise (+ What did I notice?) -> Activity -> Today's Action
+// 7-day journal days (api/_lib/journals.mjs) swap the ends of that flow:
+//   Watch (video; "Today's idea" when that day has none) -> Reflect -> Practise (+ What did I notice?) -> Activity -> Today's Action
 //   -> Affirm -> Evening Reflection (-> Weekly Review on Day 7).
-// The Activity step (7-day journeys, js/activities-data.js) is itself a short
+// The Activity step (7-day journeys, api/_lib/activities.mjs) is itself a short
 // sequence of screens — Next/Back move through its parts before leaving it — and
 // its 24-hour challenge becomes the Act step. The next day opens by asking how
 // yesterday's challenge went.
@@ -19,7 +19,7 @@
 //   reset?: { title, wonder, minutes, href, done } (21 days only: that day of the Digital Life Reset),
 //   yesterday?: "text of yesterday's 24-hour challenge",
 //   affirm?: { status(): { saidToday, days }, onSaid(): Promise } (optional step, see js/affirmations.js)
-//   journal days also pass: video ("" = placeholder), question, practiceNotice, tool, evening,
+//   journal days also pass: video ("" = none that day; the 21 days can pass one too), question, practiceNotice, tool, evening,
 //   before?: [paragraphs], quote?, review?: { intro, items: [{ title, q }] }
 // }
 import { renderBlock } from "./activity.js";
@@ -45,25 +45,18 @@ export function toolFor(practice, override) {
 // For use inside a double-quoted attribute (esc() leaves quotes alone).
 const escAttr = (str) => esc(str).replace(/"/g, "&quot;");
 
-// A day's video: Google Drive / YouTube / Vimeo link or a direct video file. Empty = "coming soon".
+// A day's video: Google Drive / YouTube / Vimeo link or a direct video file. Only some days have one.
 export function videoHtml(src, label) {
   const v = parseVideo(src);
   if (v && v.kind === "file") return `<div class="video-box"><video controls playsinline preload="metadata" src="${escAttr(v.src)}"></video></div>`;
   if (v) return `<div class="video-box"><iframe src="${escAttr(v.src)}" title="${escAttr(label || "Today's video")}" loading="lazy" allow="autoplay; accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
-  return `
-    <div class="video-box placeholder" role="img" aria-label="Video coming soon">
-      <div class="video-ph">
-        <span class="video-play"><i class="bi bi-play-fill"></i></span>
-        <strong>Today's video is coming soon</strong>
-        <span>${esc(label || "")}</span>
-      </div>
-    </div>`;
+  return "";
 }
 
 export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLabel = "Complete today's module" }) {
   const journal = !!m.evening;
   const steps = [
-    journal ? { key: "watch", label: "Watch", icon: "bi-play-circle-fill" } : { key: "understand", label: "Understand", icon: "bi-lightbulb-fill" },
+    journal ? { key: "watch", ...(parseVideo(m.video) ? { label: "Watch", icon: "bi-play-circle-fill" } : { label: "Today's idea", icon: "bi-lightbulb-fill" }) } : { key: "understand", label: "Understand", icon: "bi-lightbulb-fill" },
     { key: "reflect", label: "Reflect", icon: "bi-chat-square-heart-fill" },
     ...(m.practice ? [{ key: "practise", label: "Practise", icon: "bi-wind" }] : []),
     ...(m.activity ? [{ key: "activity", label: journal ? "Activities" : "Activity", icon: m.activity.icon || "bi-stars" }] : []),
@@ -150,7 +143,7 @@ export function mountPlayer(root, m, { draftKey, onComplete, onExit, completeLab
         ${head}
         ${videoHtml(m.video, m.title)}
         <p class="watch-q">${esc(m.question)}</p>
-        <p class="step-idea">${esc(m.idea)}</p>` : `${head}<p class="step-idea">${esc(m.idea)}</p><p class="form-hint">Read it slowly. One idea is enough for today.</p>`;
+        <p class="step-idea">${esc(m.idea)}</p>` : `${head}${videoHtml(m.video, m.title)}<p class="step-idea">${esc(m.idea)}</p><p class="form-hint">Read it slowly. One idea is enough for today.</p>`;
       body.innerHTML = `${m.yesterday ? `
         <div class="yday">
           <span class="today-label"><i class="bi bi-arrow-counterclockwise"></i> Yesterday's 24-hour challenge</span>

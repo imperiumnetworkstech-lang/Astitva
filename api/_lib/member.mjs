@@ -6,6 +6,10 @@ import { confirmIdentity, currentUser, endSession, eraseAccount, saveConsent } f
 import { PRICING } from "../../js/config.js";
 import { getJourney, LIFE_AREAS } from "../../js/journeys-data.js";
 import { PILLARS } from "../../js/life-assessment-data.js";
+import { JOURNALS } from "./journals.mjs";
+import { RETIRED } from "./retired-journeys.mjs";
+import { ACTIVITIES } from "./activities.mjs";
+import { CHALLENGE } from "./challenge-days.mjs";
 import * as resetDays from "./reset-days.mjs";
 import * as resetAssessment from "./reset-assessment.mjs";
 
@@ -76,9 +80,9 @@ export const open = {
     return { me: user ? await fullProfile(user) : null };
   },
   async "home"() {
-    const [founding, tasters, quotes] = await Promise.all([foundingTaken(), tastersTaken(), list(col("testimonials").where("published", "==", true))]);
+    const [founding, tasters, quotes, welcome] = await Promise.all([foundingTaken(), tastersTaken(), list(col("testimonials").where("published", "==", true)), get("videos", "7-days_1")]);
     return {
-      foundingTaken: founding, tastersTaken: tasters,
+      foundingTaken: founding, tastersTaken: tasters, video: welcome?.url || null,
       // First name only: that's what the member agreed to.
       testimonials: quotes.filter(t => t.shareOk).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 6)
         .map(t => ({ text: t.text, day: t.day, journeyTitle: t.journeyTitle || "", name: (t.name || "").trim().split(" ")[0] || "A founding member" }))
@@ -168,10 +172,17 @@ export const member = {
     });
     return {};
   },
-  // Video links go only to people who have the journey.
+  // The lessons themselves: only for people who have the journey.
+  async "journey.content"(ctx, b, user) {
+    const slug = str(b.journey, 64);
+    if (!user.admin && !journeyOf(user.data, slug)) fail(403, "not_yours");
+    const { days, before, quote, review, area } = [...JOURNALS, ...RETIRED].find(j => j.slug === slug) || fail(404, "unknown_journey");
+    return { days, before, quote, review, activities: ACTIVITIES[area] };
+  },
+  // Video links go only to people who have the journey, or the 21 days.
   async "journey.videos"(ctx, b, user) {
     const slug = str(b.journey, 64);
-    if (!user.admin && !journeyOf(user.data, slug)) return { videos: {} };
+    if (!user.admin && !(slug === "21-days" ? user.data.enrolled : journeyOf(user.data, slug))) return { videos: {} };
     return { videos: Object.fromEntries((await list(col("videos").where("journey", "==", slug))).map(v => [v.day, v.url])) };
   },
 
@@ -192,6 +203,10 @@ export const member = {
       return [[["challengeProgress", day], { ...given, completed: true, completedAt: d.challengeProgress?.[day]?.completedAt || new Date() }], [["streak"], countToday(d, localDay(b.today))]];
     });
     return {};
+  },
+  async "challenge.content"(ctx, b, user) {
+    if (!user.data.enrolled && !user.admin) fail(403, "not_yours");
+    return { days: CHALLENGE };
   },
   // The Digital Life Reset comes with the 21 days. Its words are only ever sent to people who have them.
   async "reset.content"(ctx, b, user) {

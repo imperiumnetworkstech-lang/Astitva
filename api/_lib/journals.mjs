@@ -8,11 +8,12 @@
 //
 // VIDEOS: add links in admin.html -> Videos (saved in Firestore, see js/videos.js).
 // The `video: ""` here is only a fallback for a day with no saved link; if both are
-// empty the Watch step shows a "coming soon" placeholder.
+// empty the day starts with its idea instead of a video.
 //
 // `tool` overrides the on-screen practice tool: timer, journal, three (The Three
 // Questions), rating (1-10 sliders) or life (a real-world practice, no timer).
 
+// Only sent to people who paid (journey.content in member.mjs). Never put this text in js/, which anyone can read.
 export const JOURNALS = [
   {
     "slug": "know-yourself",

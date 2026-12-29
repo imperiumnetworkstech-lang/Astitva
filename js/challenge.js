@@ -13,9 +13,12 @@ import {
 } from "./course-logic.js";
 import { mountPlayer, celebrationHtml } from "./module-player.js";
 import { KEYS, load } from "./reset-shared.js";
+import { loadJourneyVideos } from "./videos.js";
 
 const $ = (id) => document.getElementById(id);
 let currentUser = null, userData = null, access = null;
+let videos = {}; // { day: link } added in admin.html -> Videos; only some days have one
+let days21 = []; // the 21 modules, which the server sends only to people who have the 21 days
 let resetDays = null; // the Digital Life Reset's 21 activities, once they've been fetched
 
 // Each stage gets one guided practice (the 21-day content itself has none).
@@ -47,15 +50,23 @@ watchAuth(async (user) => {
   userData = user;
   access = user.access;
   await ensureConsent(user);
-  await loadReset();
-  render();
+  try {
+    await loadReset();
+    render();
+  } catch (e) {
+    view(`<div class="empty-state"><h2>We couldn't open your 21 days</h2><p>${escapeHtml(friendlyError(e))}</p><a href="dashboard.html" class="btn">Back to My Learning</a></div>`);
+  }
   $("pageLoader").style.display = "none";
 });
 
 // Each day's activity comes from the Digital Life Reset. The course still works if it can't be fetched.
 async function loadReset() {
   if (!challengeEnrolled(userData, access)) return;
-  try { resetDays = (await import("./reset-data.js")).DAYS; } catch (e) { console.warn("Couldn't load the Digital Life Reset", e); }
+  await Promise.all([
+    call("challenge.content").then(c => { days21 = c.days; }),
+    import("./reset-data.js").then(r => { resetDays = r.DAYS; }).catch(e => console.warn("Couldn't load the Digital Life Reset", e)),
+    loadJourneyVideos("21-days").then(v => { videos = v; })
+  ]);
 }
 const resetDone = () => load(KEYS.course, { done: {} }).done; // kept on this device only
 const resetFor = (n) => resetDays && { title: resetDays[n - 1].title, wonder: resetDays[n - 1].wonder, minutes: resetDays[n - 1].minutes, href: `reset.html#day-${n}`, done: !!resetDone()[n] };
@@ -163,7 +174,7 @@ async function renderEnroll() {
   }
   document.querySelectorAll("[data-plan]").forEach(btn => btn.addEventListener("click", () => join(btn, () => buy("challenge", btn.dataset.plan, {
     label: `21-Day Alignment Journey — ${btn.dataset.plan === "founding" ? "Founding Cohort" : "Standard"}`,
-    me: currentUser, onConfirming: () => { btn.textContent = "Confirming your payment…"; }
+    onConfirming: () => { btn.textContent = "Confirming your payment…"; }
   }))));
 }
 
@@ -258,7 +269,7 @@ function renderCourse() {
 }
 
 function renderReview(n, entry) {
-  const d = CHALLENGE[n - 1];
+  const d = days21[n - 1];
   const answer = entry.text || entry.scale || entry.notice || "";
   view(`
     <button class="back-link" type="button" id="backToCourse"><i class="bi bi-chevron-left"></i>Back to course</button>
@@ -274,7 +285,7 @@ function renderReview(n, entry) {
 }
 
 function startModule(n) {
-  const d = CHALLENGE[n - 1];
+  const d = days21[n - 1];
   const stage = CHALLENGE_STAGES.find(s => s.key === d.stage);
   const ci = d.checkIn;
   $("challengeContainer").innerHTML = `<div id="playerRoot"></div>`;
@@ -283,6 +294,7 @@ function startModule(n) {
     kicker: `21 Days · Day ${n} · ${stage ? stage.label.split("·")[1].trim() : ""}`,
     title: d.title,
     idea: d.watch,
+    video: videos[n] || "",
     reflect: [d.reflect],
     practice: STAGE_PRACTICE[d.stage] || null,
     reset: resetFor(n),

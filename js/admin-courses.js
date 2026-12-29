@@ -316,7 +316,7 @@ function renderAccess() {
 
   $("purchasesBody").querySelectorAll("[data-pid]").forEach(btn => btn.addEventListener("click", async () => {
     const p = members[btn.dataset.pid];
-    if (p.active && !confirm(`Lock this course for them again?${p.amount ? " This doesn't refund the payment; do that in Razorpay." : ""}`)) return;
+    if (p.active && !confirm(`Lock this course for them again?${p.amount ? " This doesn't refund the payment; do that in Stripe." : ""}`)) return;
     btn.disabled = true;
     try {
       await call("admin.course.access", { uid: p.uid, course: p.courseId, active: !p.active });

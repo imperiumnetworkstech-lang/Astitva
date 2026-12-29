@@ -7,6 +7,7 @@ Thumbs.db
 .env.*
 *firebase-adminsdk*.json
 firebase-key.json
+.firebase-key.json
 firestore.rules
 dev
 Murti Videos - Edited

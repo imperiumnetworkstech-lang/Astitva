@@ -7,13 +7,13 @@ import { admin } from "./admin.mjs";
 
 const OPEN = { ...accounts, ...pages };       // anyone
 const MEMBER = { ...member, ...payments };    // signed in
-const ADMIN = admin;                          // emails listed in ADMIN_EMAILS
+const ADMIN = admin;                          // accounts with the role "admin"
 
 export async function handle(request) {
   const h = request.headers;
   const host = h.get("x-forwarded-host") || h.get("host") || "";
   const secure = h.get("x-forwarded-proto") === "https";
-  const ctx = { cookies: h.get("cookie") || "", secure, cookie: null };
+  const ctx = { site: `${secure ? "https" : "http"}://${host}`, cookies: h.get("cookie") || "", secure, cookie: null };
   const reply = (status, body) => new Response(JSON.stringify(body), {
     status, headers: { "content-type": "application/json", "cache-control": "no-store", ...(ctx.cookie ? { "set-cookie": ctx.cookie } : {}) }
   });
